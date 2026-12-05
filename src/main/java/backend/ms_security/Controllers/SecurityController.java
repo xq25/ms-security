@@ -189,6 +189,18 @@ public class SecurityController {
         );
     }
 
+    // AUTHORIZE (ADR-014): misma regla que permissions-validation, y además devuelve userId y roles.
+    // Siempre responde 200; la decisión va en data.allowed.
+    @PostMapping("authorize")
+    public ResponseEntity<ApiResponse<AuthorizationResult>> authorize(final HttpServletRequest request, @RequestBody Permission permissionData) {
+
+        ApiResponse<AuthorizationResult> authorization = this.theSecurityService.authorize(request, permissionData);
+
+        return ResponseEntity.ok(
+                authorization
+        );
+    }
+
 
 
 
