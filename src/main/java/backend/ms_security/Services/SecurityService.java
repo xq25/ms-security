@@ -240,4 +240,23 @@ public class SecurityService {
         }
     }
 
+    // AUTHORIZE (ADR-014): misma regla que permissionsValidation, pero informa quién hace la petición.
+    public ApiResponse<AuthorizationResult> authorize(final HttpServletRequest request, Permission permissionData) {
+        AuthorizationDecision decision = this.theValidatorService.evaluateRolePermission(request, permissionData.getUrl(), permissionData.getMethodValue());
+        String userId = decision.getUser() != null ? decision.getUser().getId() : null;
+        AuthorizationResult data = new AuthorizationResult(
+                decision.getResult() == ValidationResult.SUCCESS,
+                userId,
+                decision.getRoleNames()
+        );
+
+        if (decision.getResult() == ValidationResult.PERMISSION_DENIED) {
+            return ApiResponse.success(data, "Permiso denegado");
+        } else if (decision.getResult() == ValidationResult.INVALID_TOKEN) {
+            return ApiResponse.success(data, "Token inválido o usuario no encontrado");
+        } else {
+            return ApiResponse.success(data, "Permiso concedido");
+        }
+    }
+
 }

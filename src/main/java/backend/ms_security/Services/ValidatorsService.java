@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -31,14 +32,22 @@ public class ValidatorsService {
     private static final String BEARER_PREFIX = "Bearer ";
 
     /**  request : Aqui vienen almacenada la ruta, el metodo, el token y el body.
-     *
+     *  Usado por permissions-validation. Delega en evaluateRolePermission, asi que la regla es la misma.
      */
     public ValidationResult validationRolePermission(HttpServletRequest request, String url, String method) {
+        return this.evaluateRolePermission(request, url, method).getResult();
+    }
+
+    /** Evalua si el usuario del token puede usar METODO + URL y, ademas, devuelve quien es y sus roles.
+     *  Regla: los ids de la URL se reemplazan por "?" y se busca el permiso en alguno de los roles del usuario.
+     *  Usado por authorize (ADR-014) y, a traves de validationRolePermission, por permissions-validation.
+     */
+    public AuthorizationDecision evaluateRolePermission(HttpServletRequest request, String url, String method) {
         User theUser = this.getUser(request);
 
         if (theUser == null) {
             System.out.println("❌ Token inválido o usuario no encontrado");
-            return ValidationResult.INVALID_TOKEN;
+            return AuthorizationDecision.invalidToken();
         }
 
         url = url.replaceAll("[0-9a-fA-F]{24}|\\d+", "?");
@@ -46,6 +55,7 @@ public class ValidatorsService {
 
         Permission thePermission = this.thePermissionRepository.getPermission(url, method);
         List<UserRole> roles = this.theUserRoleRepository.getRolesByUser(theUser.getId());
+        List<String> roleNames = this.getRoleNames(roles);
 
         int i = 0;
         while (i < roles.size()) {
@@ -57,14 +67,26 @@ public class ValidatorsService {
                         .getRolePermission(theRole.getId(), thePermission.getId());
                 if (theRolePermission != null) {
                     System.out.println("✅ Permiso concedido");
-                    return ValidationResult.SUCCESS;
+                    return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames);
                 }
             }
             i++;
         }
 
         System.out.println("❌ El usuario no posee el permiso requerido");
-        return ValidationResult.PERMISSION_DENIED;
+        return new AuthorizationDecision(ValidationResult.PERMISSION_DENIED, theUser, roleNames);
+    }
+
+    // Nombres de los roles del usuario, sin repetidos y omitiendo roles nulos (DBRef roto).
+    private List<String> getRoleNames(List<UserRole> roles) {
+        List<String> names = new ArrayList<>();
+        for (UserRole userRole : roles) {
+            Role theRole = userRole.getRole();
+            if (theRole != null && theRole.getName() != null && !names.contains(theRole.getName())) {
+                names.add(theRole.getName());
+            }
+        }
+        return names;
     }
 
     /**Obtiene o analiza el token y decifra dichos datos para poder re armar al usuario
