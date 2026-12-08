@@ -46,6 +46,7 @@ El refactor persigue, en este orden:
    - **Bajo acoplamiento:** la API expone DTOs, nunca entidades de Mongo (hoy un `@DBRef` a `User` arrastra el hash de la contraseña a `Profile`, `Session` y `UserRole`). Los features se hablan por puertos o servicios de aplicación, no por repositorios ajenos.
 3. **Mínimo privilegio** en roles y permisos, con un script de inicialización versionado (sección 5).
 4. **Sin romper contratos** que usan el front y ms-clasificator (sección 7), salvo cambios decididos por ADR.
+5. **Afectar lo menos posible la interacción con ms-clasificator.** El refactor es interno a ms-security: ms-clasificator no debería necesitar cambios de código para seguir funcionando. La sección 7.1 analiza qué tan posible es y qué excepciones hay.
 
 ---
 
@@ -345,14 +346,68 @@ Objetivo: poder levantar una base nueva (o migrar la configuración inicial) sin
 
 Cambiar cualquiera de estos requiere ADR y PR coordinado con el consumidor.
 
-**ms-clasificator** (`MsSecurityIdentityProvider`, `SecurityInterceptor`):
-- `POST /api/public/security/authorize` — cuerpo `{url, method}`, siempre `200`, `data: {allowed, userId, roles}` (contrato en ms-clasificator ADR-014 fase 1).
-- `getway/security/api/**` con header `secretKey`: `{user_id}/exist`, `{userId}/assign-role/{defaultRoleKey}` (`doctor`/`patient`), `get-name/{userId}`, `get-email/{userId}`, `user/email/{email}`, `user-exist/email/{email}`.
+**ms-clasificator** (`MsSecurityIdentityProvider`, `SecurityInterceptor`): ver 7.1.
 
 **Front** (`demo-angular-nuevo/src/app/services/ms-security/**`, `profile-service.ts`):
 - `/api/public/security/`: `register`, `login`, `login/oauth/{google|github|microsoft}`, `validateCode2FA`, `logout`, `reset-password`, `get-temporal-session`, `permissions-validation`.
 - CRUD de `users`, `profiles`, `photos`, `roles`, `permissions`, `role-permission`, `user-role`, `sessions`.
 - Cambios ya decididos: `PUT /api/users/{id}` deja de cambiar la contraseña; se agrega `PUT /api/users/{id}/password`; las respuestas dejan de traer `password`. `RegisterRequest.defaultRoleId` se ignora (S-1).
+
+### 7.1 Interacción con ms-clasificator: impacto mínimo
+
+**Objetivo:** que ms-clasificator siga funcionando sin cambios de código durante y después del refactor.
+
+**Conclusión: es muy posible.** La interacción es estrecha y está bien delimitada; casi todo el refactor ocurre detrás de ella. Solo hay una excepción necesaria (punto 4.3 / D-9) y unas pocas condiciones que ms-security debe respetar.
+
+#### Superficie de contacto (verificada en el código de ambos servicios, 2026-12-08)
+
+| Dirección | Punto | Qué usa ms-clasificator / ms-security | Dónde |
+|---|---|---|---|
+| clasificator → security | `POST /api/public/security/authorize` | Cuerpo `{url, method}` + `Authorization` del usuario; lee `data.allowed` (booleano obligatorio), `data.userId`, `data.roles` y `message`. Una respuesta distinta de `200` o ilegible = ms-security caído → `503` (ADR-009) | `MsSecurityIdentityProvider.authorize` |
+| clasificator → security | `GET getway/security/api/{userId}/exist` | Alta de doctor/paciente | `existsUser` |
+| clasificator → security | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` | Asignar rol por **clave**, no por id | `assignDefaultRole` |
+| clasificator → security | `GET getway/security/api/get-name/{userId}`, `get-email/{userId}` | Nombre y correo para mostrar | `getUserInfo` |
+| clasificator → security | Header `secretKey` en las 4 anteriores | Valor compartido `ms.secret.key` | `buildRequestEntity` |
+| clasificator → security (implícito) | Nombre del rol **`admin`** | `Actor.ADMIN_ROLE = "admin"`, comparación **exacta** (distingue mayúsculas) | `Actor.isAdmin` |
+| clasificator → security (implícito) | Permisos de las rutas de ms-clasificator | Datos en la colección `permission`/`rolePermission` de ms-security | Atlas |
+| clasificator → security (implícito) | JWT | ms-clasificator **no** valida el token: lo reenvía a `authorize`. El formato y la clave del JWT le son indiferentes | — |
+| security → clasificator | `GET /api/public/internal/exist-relation/{userId}` | ms-security impide borrar un usuario ligado a doctor/paciente | `ClasificatorService.existRelation` |
+
+`getway/security/api/user/email/{email}` y `user-exist/email/{email}` **no** los usa ms-clasificator (solo están en el código del front, con otra ruta; ver S-13).
+
+#### Qué del plan no toca a ms-clasificator
+
+- Paquetes por feature, DTOs, `GlobalExceptionHandler`, puertos, división de `SecurityService` (fases 2–3): internos, siempre que las rutas y el formato de las 5 respuestas de arriba no cambien (incluido el nombre `getway`, con su error ortográfico).
+- Pertenencia de usuarios y perfiles (fase 4): rutas que ms-clasificator no usa.
+- Clave JWT estable, revocación al cerrar sesión, 2FA, reset, hash de contraseñas (fase 5): ms-clasificator recibe el resultado por `authorize`. Un token revocado llega como `userId: null` → `401`, que ms-clasificator ya maneja.
+- Coincidencia de permisos por patrón (D-5): ms-clasificator envía la URL real; cómo se compara es interno de ms-security. Solo cambian **datos** (los permisos), que migra el script.
+- Roles por nombre en configuración (D-7): `assign-role` ya recibe la clave `doctor`/`patient`.
+
+#### Condiciones que ms-security debe respetar
+
+1. **`authorize` no cambia de contrato:** ruta pública, siempre `200`, `data: {allowed, userId, roles}` con `userId` presente (aunque sea `null`) y roles como nombres. Cualquier campo nuevo es aditivo.
+2. **El rol `admin` conserva exactamente ese nombre.** Si D-1 separa funciones, `admin` sigue siendo el administrador de ms-clasificator; no se renombra a `Admin` ni `ADMIN`.
+3. **Las rutas `getway/security/api/**` y sus respuestas se conservan** (mismo `ApiResponse`, mismos `401` por `secretKey` inválida y `404` por no encontrado), aunque internamente pasen al feature `integration`.
+4. **Los permisos de las rutas de ms-clasificator se migran sin huecos:** el script de inicialización reproduce la matriz 5.3 y se concilia con Atlas antes de desplegar. Un permiso faltante se ve en ms-clasificator como `403`.
+5. **Sin límite de peticiones sobre `authorize` ni `getway/**`**: ms-clasificator llama a `authorize` en cada petición. Los límites de S-12 aplican a login, 2FA, reset y registro, no a estas rutas.
+6. **`authorize` sigue siendo barato:** si la revocación (S-3) agrega una consulta de sesión, debe ser una lectura por índice; ms-clasificator suma esa latencia a cada petición.
+7. **Mismo `ms.secret.key`** en los dos servicios. Rotarlo es un cambio de configuración coordinado en el despliegue, no de código.
+
+#### Excepciones: lo que sí requiere a ms-clasificator
+
+| Cambio | Por qué | Impacto en ms-clasificator |
+|---|---|---|
+| Cerrar `POST /api/public/internal/register/doctor\|patient` (prioridad 2, D-9) | Es un hueco de ms-clasificator, no de ms-security; permite escalar privilegios | Cambio de código en ms-clasificator y en el registro del front. Inevitable si se quiere cerrar la escalada |
+| Proteger `exist-relation/**` con `secretKey` (opcional, parte de D-9) | Fuga menor | ms-clasificator exige el header; ms-security debe enviarlo en `ClasificatorService` (cambio del lado de ms-security, coordinado) |
+| Endurecer la comparación de `secretKey` (S-10) | Tiempo constante | Ninguno si el valor no cambia |
+
+Si el equipo decide cambiar algo de las condiciones 1–3 (por ejemplo, renombrar `getway` o versionar `authorize`), se hace con ADR en ambos repositorios y conviviendo un tiempo la ruta vieja y la nueva.
+
+#### Cómo se garantiza
+
+- **Pruebas de contrato en ms-security** (fase 1) para `authorize` (ya existe `SecurityControllerAuthorizeTest`) y para las 4 rutas de `getway` usadas: rutas, `secretKey` inválida → `401`, forma del `ApiResponse`. Deben pasar sin cambios en cada fase.
+- **Prueba de nombre de rol:** el script de inicialización crea `admin` con ese nombre exacto.
+- **Prueba integrada antes de cada despliegue:** con ms-clasificator sin cambios, recorrer login → cola del doctor → visor del paciente → alta de doctor.
 
 ---
 
