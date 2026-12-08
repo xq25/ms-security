@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Los errores (no encontrado, conflicto) los lanza el servicio y los traduce GlobalExceptionHandler.
 @CrossOrigin
 @RestController
 @RequestMapping("/api/permissions")
@@ -22,38 +23,28 @@ public class PermissionController {
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Permission>>> find() {
-        return ResponseEntity.ok(this.thePermissionService.find());
+        return ResponseEntity.ok(ApiResponse.success(this.thePermissionService.find(), "Permisos obtenidos correctamente"));
     }
 
     @GetMapping("{id}")
     public ResponseEntity<ApiResponse<Permission>> findById(@PathVariable String id) {
-        ApiResponse<Permission> response = this.thePermissionService.findById(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.thePermissionService.findById(id), "Permiso encontrado"));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Permission>> create(@RequestBody Permission newPermission) {
-        ApiResponse<Permission> response = this.thePermissionService.create(newPermission);
-        return response.isSuccess()
-                ? ResponseEntity.status(HttpStatus.CREATED).body(response)
-                : ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(this.thePermissionService.create(newPermission), "Permiso creado correctamente"));
     }
 
     @PutMapping("{id}")
     public ResponseEntity<ApiResponse<Permission>> update(@PathVariable String id, @RequestBody Permission newPermission) {
-        ApiResponse<Permission> response = this.thePermissionService.update(id, newPermission);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.thePermissionService.update(id, newPermission), "Permiso actualizado correctamente"));
     }
 
     @DeleteMapping("{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id) {
-        ApiResponse<Void> response = this.thePermissionService.delete(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        this.thePermissionService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Permiso eliminado correctamente"));
     }
 }

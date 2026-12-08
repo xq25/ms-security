@@ -1,6 +1,6 @@
 package backend.ms_security.user.application;
 
-import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
 import org.springframework.stereotype.Service;
@@ -16,39 +16,38 @@ public class ProfileService {
         this.theProfileRepository = theProfileRepository;
     }
 
-    public ApiResponse<List<Profile>> find() {
-        return ApiResponse.success(this.theProfileRepository.findAll(), "Perfiles obtenidos correctamente");
+    public List<Profile> find() {
+        return this.theProfileRepository.findAll();
     }
 
-    public ApiResponse<Profile> findById(String id) {
+    public Profile findById(String id) {
         Profile profile = this.theProfileRepository.findById(id).orElse(null);
-        if (profile == null) return ApiResponse.error("Perfil no encontrado");
-        return ApiResponse.success(profile, "Perfil encontrado");
+        if (profile == null) throw new NotFoundException("Perfil no encontrado");
+        return profile;
     }
 
-    public ApiResponse<Profile> findProfileByUser(String user_id) {
+    public Profile findProfileByUser(String user_id) {
         Profile profile = this.theProfileRepository.findProfileByUserID(user_id);
-        if (profile == null) return ApiResponse.error("Perfil no encontrado para ese usuario");
-        return ApiResponse.success(profile, "Perfil encontrado");
+        if (profile == null) throw new NotFoundException("Perfil no encontrado para ese usuario");
+        return profile;
     }
 
-    public ApiResponse<Profile> create(Profile newProfile) {
-        return ApiResponse.success(this.theProfileRepository.save(newProfile), "Perfil creado correctamente");
+    public Profile create(Profile newProfile) {
+        return this.theProfileRepository.save(newProfile);
     }
 
-    public ApiResponse<Profile> update(String id, Profile newProfile) {
+    public Profile update(String id, Profile newProfile) {
         Profile actual = this.theProfileRepository.findById(id).orElse(null);
-        if (actual == null) return ApiResponse.error("Perfil no encontrado");
+        if (actual == null) throw new NotFoundException("Perfil no encontrado");
         actual.setPhone(newProfile.getPhone());
         actual.setPhoto(newProfile.getPhoto());
         this.theProfileRepository.save(actual);
-        return ApiResponse.success(actual, "Perfil actualizado correctamente");
+        return actual;
     }
 
-    public ApiResponse<Void> delete(String id) {
+    public void delete(String id) {
         Profile profile = this.theProfileRepository.findById(id).orElse(null);
-        if (profile == null) return ApiResponse.error("Perfil no encontrado");
+        if (profile == null) throw new NotFoundException("Perfil no encontrado");
         this.theProfileRepository.delete(profile);
-        return ApiResponse.success("Perfil eliminado correctamente");
     }
 }

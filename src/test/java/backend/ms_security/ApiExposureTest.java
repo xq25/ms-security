@@ -7,7 +7,6 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.api.SessionController;
 import backend.ms_security.auth.application.SessionService;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.api.ProfileController;
 import backend.ms_security.user.api.UserController;
 import backend.ms_security.user.application.ProfileService;
@@ -64,7 +63,7 @@ class ApiExposureTest {
     @Test
     @DisplayName("BUG CONOCIDO P-2: GET /api/users/{id} devuelve el hash de la contraseña")
     void usuarioConHash() throws Exception {
-        when(userService.findById("u-1")).thenReturn(ApiResponse.success(user, "Usuario encontrado"));
+        when(userService.findById("u-1")).thenReturn(user);
 
         mockMvc.perform(get("/api/users/u-1"))
                 .andExpect(status().isOk())
@@ -76,7 +75,7 @@ class ApiExposureTest {
     void perfilConHash() throws Exception {
         Profile profile = new Profile("pr-1", "300", null);
         profile.setUser(user);
-        when(profileService.findProfileByUser("u-1")).thenReturn(ApiResponse.success(profile, "Perfil encontrado"));
+        when(profileService.findProfileByUser("u-1")).thenReturn(profile);
 
         mockMvc.perform(get("/api/profiles/user/u-1"))
                 .andExpect(status().isOk())
@@ -87,7 +86,7 @@ class ApiExposureTest {
     @DisplayName("BUG CONOCIDO P-2: GET /api/user-role/user/{id} devuelve el usuario con su hash")
     void asignacionConHash() throws Exception {
         when(userRoleService.getRolesByUser("u-1"))
-                .thenReturn(ApiResponse.success(List.of(new UserRole(user, new Role("r-1", "patient", ""))), "ok"));
+                .thenReturn(List.of(new UserRole(user, new Role("r-1", "patient", ""))));
 
         mockMvc.perform(get("/api/user-role/user/u-1"))
                 .andExpect(status().isOk())
@@ -98,7 +97,7 @@ class ApiExposureTest {
     @DisplayName("BUG CONOCIDO S-9 y P-2: GET /api/sessions devuelve token, código 2FA y el hash del usuario")
     void sesionesConSecretos() throws Exception {
         Session session = new Session("s-1", "jwt-secreto", new Date(), "001234", user);
-        when(sessionService.find()).thenReturn(ApiResponse.success(List.of(session), "Sesiones obtenidas correctamente"));
+        when(sessionService.find()).thenReturn(List.of(session));
 
         mockMvc.perform(get("/api/sessions"))
                 .andExpect(status().isOk())

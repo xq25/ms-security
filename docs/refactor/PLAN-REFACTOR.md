@@ -428,6 +428,7 @@ Si el equipo decide cambiar algo de las condiciones 1–3 (por ejemplo, renombra
 | D-7 | Roles por defecto en configuración: ¿ObjectId o nombre? | Nombre (`patient`, `doctor`), resuelto en el arranque; el script garantiza que existan |
 | D-8 | Rama de integración del refactor | Igual que ms-clasificator: una rama de integración (p. ej. `feat/re-estructuracion`) de la que salen `refactor/…`, `feat/…`, `fix/…`, `docs/…`, `test/…`; `main` se actualiza al final |
 | D-9 | Corrección de los registros públicos de ms-clasificator (4.3) | Decisión conjunta con ms-clasificator; propuesta: el vínculo doctor/paciente se crea con el token del propio usuario o lo orquesta ms-security por el canal interno |
+| D-10 | Errores inesperados (`500`): ¿se deja el cuerpo por defecto de Spring o se responde `ApiResponse`? **Pendiente con el front**: hay que confirmar si lee el cuerpo de los `500` (fase 2, `refactor/fase-2-errores`, dejó el `GlobalExceptionHandler` sin manejador genérico) | Un manejador genérico que registre el error y responda `500` con `ApiResponse` (`success:false`, mensaje genérico, sin detalles internos), si el front no depende del cuerpo actual |
 
 ---
 

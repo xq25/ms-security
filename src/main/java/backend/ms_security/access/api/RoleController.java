@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Los errores (no encontrado, conflicto) los lanza el servicio y los traduce GlobalExceptionHandler.
 @CrossOrigin
 @RestController
 @RequestMapping("/api/roles")
@@ -22,35 +23,28 @@ public class RoleController {
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Role>>> find() {
-        return ResponseEntity.ok(this.theRoleService.find());
+        return ResponseEntity.ok(ApiResponse.success(this.theRoleService.find(), "Roles obtenidos correctamente"));
     }
 
     @GetMapping("{id}")
     public ResponseEntity<ApiResponse<Role>> findById(@PathVariable String id) {
-        ApiResponse<Role> response = this.theRoleService.findById(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theRoleService.findById(id), "Rol encontrado"));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Role>> create(@RequestBody Role newRole) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.theRoleService.create(newRole));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(this.theRoleService.create(newRole), "Rol creado correctamente"));
     }
 
     @PutMapping("{id}")
     public ResponseEntity<ApiResponse<Role>> update(@PathVariable String id, @RequestBody Role newRole) {
-        ApiResponse<Role> response = this.theRoleService.update(id, newRole);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theRoleService.update(id, newRole), "Rol actualizado correctamente"));
     }
 
     @DeleteMapping("{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id) {
-        ApiResponse<Void> response = this.theRoleService.delete(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        this.theRoleService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Rol eliminado correctamente"));
     }
 }

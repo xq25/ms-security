@@ -5,12 +5,15 @@ import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.DomainException;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 @Service
 public class SecurityGetwayService {
@@ -39,18 +42,22 @@ public class SecurityGetwayService {
     }
 
     public boolean existUserByEmail(String email) {
-        User theUserValidation = this.theUserService.findByEmail(email).getData();
+        User theUserValidation = orNull(() -> this.theUserService.findByEmail(email));
         return theUserValidation != null;
     }
 
     public ApiResponse<User> findUserByEmail(String email){
-        return this.theUserService.findByEmail(email);
+        try {
+            return ApiResponse.success(this.theUserService.findByEmail(email), "Usuario encontrado");
+        } catch (DomainException e) {
+            return ApiResponse.error(e.getMessage());
+        }
     }
 
     // Funcion de comunicacion entre ms que permite asignar roles (Siempre y cuando sean por defecto), dentro del sistema
     public ApiResponse<UserRole> assignDefaultRole(String userId, String roleKey) {
 
-        User theUser = this.theUserService.findById(userId).getData();
+        User theUser = orNull(() -> this.theUserService.findById(userId));
 
         if (theUser == null) {
             return ApiResponse.error("Usuario no encontrado");
@@ -63,7 +70,11 @@ public class SecurityGetwayService {
         }
         log.debug("Validaciones exitosas");
         // Devolvemos la misma respuesta, sea un fallo o un acierto
-        return this.theUserRoleService.addUserRole(userId, roleId);
+        try {
+            return ApiResponse.success(this.theUserRoleService.addUserRole(userId, roleId), "Rol asignado al usuario correctamente");
+        } catch (DomainException e) {
+            return ApiResponse.error(e.getMessage());
+        }
 
     }
 
@@ -79,19 +90,22 @@ public class SecurityGetwayService {
     }
 
     public String getUserNameById(String user_id){
-         ApiResponse<User> user = theUserService.findById(user_id);
-         if (user.isSuccess()){
-             return user.getData().getName();
-         }
-         return null;
+         User user = orNull(() -> theUserService.findById(user_id));
+         return user != null ? user.getName() : null;
     }
 
     public String getUserEmailById(String user_id){
-         ApiResponse<User> user = theUserService.findById(user_id);
-         if (user.isSuccess()){
-             return user.getData().getEmail();
-         }
-         return null;
+         User user = orNull(() -> theUserService.findById(user_id));
+         return user != null ? user.getEmail() : null;
      }
 
+    // Temporal (fase 2, hasta la fase 3): los servicios CRUD ahora lanzan NotFoundException.
+    // Aquí se conserva el comportamiento anterior y las respuestas a ms-clasificator no cambian (plan, 7.1).
+    private static <T> T orNull(Supplier<T> lookup) {
+        try {
+            return lookup.get();
+        } catch (NotFoundException e) {
+            return null;
+        }
+    }
 }

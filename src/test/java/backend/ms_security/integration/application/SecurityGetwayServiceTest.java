@@ -4,6 +4,7 @@ import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,10 +46,10 @@ class SecurityGetwayServiceTest {
         @Test
         @DisplayName("\"doctor\" y \"patient\" se resuelven al ObjectId de la configuración (sin distinguir mayúsculas)")
         void resuelveClaves() {
-            when(userService.findById("u-1")).thenReturn(ApiResponse.success(user, ""));
+            when(userService.findById("u-1")).thenReturn(user);
             UserRole assigned = new UserRole(user, new Role(DOCTOR_ROLE_ID, "Doctor", ""));
-            when(userRoleService.addUserRole("u-1", DOCTOR_ROLE_ID)).thenReturn(ApiResponse.success(assigned, "ok"));
-            when(userRoleService.addUserRole("u-1", PATIENT_ROLE_ID)).thenReturn(ApiResponse.success(assigned, "ok"));
+            when(userRoleService.addUserRole("u-1", DOCTOR_ROLE_ID)).thenReturn(assigned);
+            when(userRoleService.addUserRole("u-1", PATIENT_ROLE_ID)).thenReturn(assigned);
 
             assertTrue(gatewayService.assignDefaultRole("u-1", "DOCTOR").isSuccess());
             assertTrue(gatewayService.assignDefaultRole("u-1", "patient").isSuccess());
@@ -57,7 +58,7 @@ class SecurityGetwayServiceTest {
         @Test
         @DisplayName("cualquier otra clave (por ejemplo admin) responde \"Rol no permitido\"")
         void claveNoPermitida() {
-            when(userService.findById("u-1")).thenReturn(ApiResponse.success(user, ""));
+            when(userService.findById("u-1")).thenReturn(user);
 
             ApiResponse<UserRole> response = gatewayService.assignDefaultRole("u-1", "admin");
 
@@ -69,7 +70,7 @@ class SecurityGetwayServiceTest {
         @Test
         @DisplayName("usuario inexistente responde \"Usuario no encontrado\"")
         void usuarioInexistente() {
-            when(userService.findById("x")).thenReturn(ApiResponse.error("Usuario no encontrado"));
+            when(userService.findById("x")).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             assertEquals("Usuario no encontrado", gatewayService.assignDefaultRole("x", "doctor").getMessage());
             verifyNoInteractions(userRoleService);
@@ -78,8 +79,8 @@ class SecurityGetwayServiceTest {
         @Test
         @DisplayName("si el rol ya estaba asignado devuelve el error de UserRoleService")
         void yaAsignado() {
-            when(userService.findById("u-1")).thenReturn(ApiResponse.success(user, ""));
-            when(userRoleService.addUserRole(anyString(), anyString())).thenReturn(ApiResponse.error("El usuario ya tiene asignado este rol"));
+            when(userService.findById("u-1")).thenReturn(user);
+            when(userRoleService.addUserRole(anyString(), anyString())).thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
 
             assertEquals("El usuario ya tiene asignado este rol", gatewayService.assignDefaultRole("u-1", "doctor").getMessage());
         }
@@ -92,8 +93,8 @@ class SecurityGetwayServiceTest {
         @Test
         @DisplayName("nombre y correo por id, o null si no existe")
         void nombreYCorreo() {
-            when(userService.findById("u-1")).thenReturn(ApiResponse.success(user, ""));
-            when(userService.findById("x")).thenReturn(ApiResponse.error("Usuario no encontrado"));
+            when(userService.findById("u-1")).thenReturn(user);
+            when(userService.findById("x")).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             assertEquals("Ana", gatewayService.getUserNameById("u-1"));
             assertEquals("ana@test.local", gatewayService.getUserEmailById("u-1"));
@@ -105,8 +106,8 @@ class SecurityGetwayServiceTest {
         @DisplayName("existencia por id y por correo")
         void existencia() {
             when(userService.existUserById("u-1")).thenReturn(true);
-            when(userService.findByEmail("ana@test.local")).thenReturn(ApiResponse.success(user, ""));
-            when(userService.findByEmail("otro@test.local")).thenReturn(ApiResponse.error("Usuario no encontrado"));
+            when(userService.findByEmail("ana@test.local")).thenReturn(user);
+            when(userService.findByEmail("otro@test.local")).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             assertTrue(gatewayService.existUserById("u-1"));
             assertTrue(gatewayService.existUserByEmail("ana@test.local"));

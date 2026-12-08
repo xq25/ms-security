@@ -6,7 +6,6 @@ import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.shared.api.ApiResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -42,8 +42,8 @@ class RolePermissionServiceTest {
         when(rolePermissionRepository.getPermissionsByRole("r-1")).thenReturn(list);
         when(rolePermissionRepository.getRolesByPermission("p-1")).thenReturn(list);
 
-        assertEquals("Permisos del rol obtenidos correctamente", rolePermissionService.getPermissionsByRole("r-1").getMessage());
-        assertEquals("Roles del permiso obtenidos correctamente", rolePermissionService.getRolesByPermission("p-1").getMessage());
+        assertDoesNotThrow(() -> rolePermissionService.getPermissionsByRole("r-1"));
+        assertDoesNotThrow(() -> rolePermissionService.getRolesByPermission("p-1"));
     }
 
     @Test
@@ -53,10 +53,9 @@ class RolePermissionServiceTest {
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(permission));
         when(rolePermissionRepository.save(any(RolePermission.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ApiResponse<RolePermission> response = rolePermissionService.addRolePermission("r-1", "p-1");
+        RolePermission response = rolePermissionService.addRolePermission("r-1", "p-1");
 
-        assertEquals("Permiso asignado al rol correctamente", response.getMessage());
-        assertSame(role, response.getData().getRole());
+        assertSame(role, response.getRole());
         verify(rolePermissionRepository, never()).getRolePermission(any(), any());
     }
 
@@ -66,7 +65,7 @@ class RolePermissionServiceTest {
         when(roleRepository.findById("x")).thenReturn(Optional.empty());
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(permission));
 
-        assertEquals("Rol o permiso no encontrado", rolePermissionService.addRolePermission("x", "p-1").getMessage());
+        assertNotFound("Rol o permiso no encontrado", () -> rolePermissionService.addRolePermission("x", "p-1"));
         verify(rolePermissionRepository, never()).save(any());
     }
 
@@ -77,8 +76,8 @@ class RolePermissionServiceTest {
         when(rolePermissionRepository.findById("rp-1")).thenReturn(Optional.of(rp));
         when(rolePermissionRepository.findById("x")).thenReturn(Optional.empty());
 
-        assertEquals("Permiso removido del rol correctamente", rolePermissionService.removeRolePermission("rp-1").getMessage());
+        assertDoesNotThrow(() -> rolePermissionService.removeRolePermission("rp-1"));
         verify(rolePermissionRepository).delete(rp);
-        assertEquals("Relación rol-permiso no encontrada", rolePermissionService.removeRolePermission("x").getMessage());
+        assertNotFound("Relación rol-permiso no encontrada", () -> rolePermissionService.removeRolePermission("x"));
     }
 }

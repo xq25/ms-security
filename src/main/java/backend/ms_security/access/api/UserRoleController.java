@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Los errores (no encontrado, conflicto) los lanza el servicio y los traduce GlobalExceptionHandler.
 @CrossOrigin
 @RestController
 @RequestMapping("/api/user-role")
@@ -22,33 +23,22 @@ public class UserRoleController {
 
     @GetMapping("user/{user_id}")
     public ResponseEntity<ApiResponse<List<UserRole>>> getRolesByUser(@PathVariable String user_id) {
-        ApiResponse<List<UserRole>> response = this.theUserRoleService.getRolesByUser(user_id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.getRolesByUser(user_id), "Roles del usuario obtenidos correctamente"));
     }
 
     @GetMapping("role/{role_id}")
     public ResponseEntity<ApiResponse<List<UserRole>>> getUsersByRole(@PathVariable String role_id) {
-        ApiResponse<List<UserRole>> response = this.theUserRoleService.getUsersByRole(role_id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.getUsersByRole(role_id), "Usuarios del rol obtenidos correctamente"));
     }
 
     @PostMapping("user/{userId}/role/{roleId}")
     public ResponseEntity<ApiResponse<UserRole>> addUserRole(@PathVariable String userId, @PathVariable String roleId) {
-        ApiResponse<UserRole> response = this.theUserRoleService.addUserRole(userId, roleId);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.addUserRole(userId, roleId), "Rol asignado al usuario correctamente"));
     }
 
     @DeleteMapping("{userRoleId}")
     public ResponseEntity<ApiResponse<Void>> removeUserRole(@PathVariable String userRoleId) {
-        ApiResponse<Void> response = this.theUserRoleService.removeUserRole(userRoleId);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        this.theUserRoleService.removeUserRole(userRoleId);
+        return ResponseEntity.ok(ApiResponse.success("Rol removido del usuario correctamente"));
     }
 }

@@ -2,7 +2,7 @@ package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
-import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,37 +16,36 @@ public class SessionService {
         this.theSessionRepository = theSessionRepository;
     }
 
-    public ApiResponse<List<Session>> find() {
-        return ApiResponse.success(this.theSessionRepository.findAll(), "Sesiones obtenidas correctamente");
+    public List<Session> find() {
+        return this.theSessionRepository.findAll();
     }
 
-    public ApiResponse<Session> findById(String id) {
+    public Session findById(String id) {
         Session session = this.theSessionRepository.findById(id).orElse(null);
-        if (session == null) return ApiResponse.error("Sesión no encontrada");
-        return ApiResponse.success(session, "Sesión encontrada");
+        if (session == null) throw new NotFoundException("Sesión no encontrada");
+        return session;
     }
 
-    public ApiResponse<Session> create(Session newSession) {
-        return ApiResponse.success(this.theSessionRepository.save(newSession), "Sesión creada correctamente");
+    public Session create(Session newSession) {
+        return this.theSessionRepository.save(newSession);
     }
 
-    public ApiResponse<Session> update(String id, Session newSession) {
+    public Session update(String id, Session newSession) {
         Session actual = this.theSessionRepository.findById(id).orElse(null);
-        if (actual == null) return ApiResponse.error("Sesión no encontrada");
+        if (actual == null) throw new NotFoundException("Sesión no encontrada");
         actual.setToken(newSession.getToken());
         actual.setExpiration(newSession.getExpiration());
         actual.setCode2FA(newSession.getCode2FA());
         actual.setUser(newSession.getUser());
         actual.setActive(newSession.isActive());
         this.theSessionRepository.save(actual);
-        return ApiResponse.success(actual, "Sesión actualizada correctamente");
+        return actual;
     }
 
-    public ApiResponse<Void> delete(String id) {
+    public void delete(String id) {
         Session session = this.theSessionRepository.findById(id).orElse(null);
-        if (session == null) return ApiResponse.error("Sesión no encontrada");
+        if (session == null) throw new NotFoundException("Sesión no encontrada");
         this.theSessionRepository.delete(session);
-        return ApiResponse.success("Sesión eliminada correctamente");
     }
 
     public boolean invalidateSession(String id) {
