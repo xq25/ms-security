@@ -17,7 +17,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 
 | Prioridad | Hallazgo | Riesgo | Detalle | Fase | Estado |
 |---|---|---|---|---|---|
-| 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios, explotable hoy | S-1 | 5 (adelantable) | Pendiente |
+| 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios | S-1 | Adelantada | Corregido (`fix/registro-rol-por-defecto`) |
 | 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor`, explotable hoy | S-14 | 7 (adelantable) | Pendiente (confirmado con prueba) |
 | 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
 | 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |

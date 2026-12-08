@@ -57,6 +57,7 @@ class SecurityServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(securityService, "RESET_TOKEN_EXPIRATION", 300_000L);
+        ReflectionTestUtils.setField(securityService, "DEFAULT_PATIENT_ROLE_ID", "r-patient");
         storedUser = new User(USER_ID, "Ana", EMAIL, encryptionService.convertSHA256("Clave123"));
     }
 
@@ -108,7 +109,7 @@ class SecurityServiceTest {
         void registroCorrecto() {
             stubSuccessfulRegister("r-patient", new Role("r-patient", "Patient", ""));
 
-            ApiResponse<Session> response = securityService.register(newUser, "r-patient");
+            ApiResponse<Session> response = securityService.register(newUser);
 
             assertTrue(response.isSuccess());
             assertEquals("Usuario registrado correctamente con role por defecto", response.getMessage());
@@ -119,14 +120,15 @@ class SecurityServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-1: asigna el rol que envía el cliente, aunque sea admin")
-        void asignaElRolDelCliente() {
-            stubSuccessfulRegister("r-admin", new Role("r-admin", "admin", ""));
+        @DisplayName("S-1 corregido: asigna siempre el rol patient de la configuración (default.role.patient)")
+        void asignaSiempreElRolDeLaConfiguracion() {
+            stubSuccessfulRegister("r-patient", new Role("r-patient", "Patient", ""));
 
-            ApiResponse<Session> response = securityService.register(newUser, "r-admin");
+            ApiResponse<Session> response = securityService.register(newUser);
 
             assertTrue(response.isSuccess());
-            verify(userRoleService).addUserRole(USER_ID, "r-admin");
+            verify(roleService).findById("r-patient");
+            verify(userRoleService).addUserRole(USER_ID, "r-patient");
         }
 
         @Test
@@ -134,7 +136,7 @@ class SecurityServiceTest {
         void sesionActivaSin2FA() {
             stubSuccessfulRegister("r-patient", new Role("r-patient", "Patient", ""));
 
-            securityService.register(newUser, "r-patient");
+            securityService.register(newUser);
 
             Session created = capturedCreatedSession();
             assertTrue(created.isActive());
@@ -143,15 +145,15 @@ class SecurityServiceTest {
         }
 
         @Test
-        @DisplayName("si el rol no existe responde error y no crea el usuario")
+        @DisplayName("si el rol de la configuración no existe responde error y no crea el usuario")
         void rolInexistente() {
             when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(roleService.findById("r-x")).thenReturn(ApiResponse.error("Rol no encontrado"));
+            when(roleService.findById("r-patient")).thenReturn(ApiResponse.error("Rol no encontrado"));
 
-            ApiResponse<Session> response = securityService.register(newUser, "r-x");
+            ApiResponse<Session> response = securityService.register(newUser);
 
             assertFalse(response.isSuccess());
-            assertEquals("No se encontró el rol por defecto con ID: r-x", response.getMessage());
+            assertEquals("No se encontró el rol por defecto con ID: r-patient", response.getMessage());
             verify(userService, never()).create(any());
         }
 
@@ -161,7 +163,7 @@ class SecurityServiceTest {
             when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
             when(roleService.findById("r-patient")).thenReturn(ApiResponse.success(new Role("r-patient", "Patient", ""), ""));
 
-            ApiResponse<Session> response = securityService.register(newUser, "r-patient");
+            ApiResponse<Session> response = securityService.register(newUser);
 
             assertFalse(response.isSuccess());
             assertEquals("El correo ya está registrado", response.getMessage());
@@ -177,7 +179,7 @@ class SecurityServiceTest {
             when(userService.create(newUser)).thenReturn(ApiResponse.success(storedUser, ""));
             when(userRoleService.addUserRole(USER_ID, "r-patient")).thenReturn(ApiResponse.error("El usuario ya tiene asignado este rol"));
 
-            ApiResponse<Session> response = securityService.register(newUser, "r-patient");
+            ApiResponse<Session> response = securityService.register(newUser);
 
             assertFalse(response.isSuccess());
             assertEquals("Usuario registrado pero no se pudo asignar el rol por defecto: El usuario ya tiene asignado este rol",

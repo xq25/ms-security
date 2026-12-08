@@ -19,7 +19,7 @@ mvnw test -Dtest='!MsSecurityApplicationTests'
 | P-3 | `ProfileService` lee, crea (con el `user` del cuerpo) y borra perfiles de cualquier usuario | `ProfileServiceTest` | ADR-008 | Pendiente |
 | P-4 | `PUT /api/users/{id}` vuelve a hashear lo que recibe: reenviar el hash guarda el hash del hash. Con `password: null` lanza `NullPointerException` (500) y no guarda | `UserServiceTest`, `EncryptionServiceTest` | ADR-009 | Pendiente — **confirmado** |
 | P-6 | `DELETE /api/photos/delete` borra el archivo que nombre la URL, sea de quien sea | `PhotoServiceTest`, `LocalPhotoStorageServiceTest` | ADR-008 | Pendiente |
-| S-1 | El registro asigna el rol que envía el cliente, también `admin` | `SecurityServiceTest` | [ADR-014](adr/ADR-014-autenticacion-y-sesiones.md) | Pendiente |
+| S-1 | El registro asignaba el rol que envía el cliente, también `admin`. Ahora asigna siempre `default.role.patient`; `defaultRoleId` se ignora | `SecurityServiceTest`, `SecurityControllerRegisterTest` | [ADR-014](adr/ADR-014-autenticacion-y-sesiones.md) | **Corregido** (`fix/registro-rol-por-defecto`) |
 | S-2 | La clave JWT es aleatoria por instancia: otro arranque no reconoce los tokens | `JwtServiceTest` | ADR-014 | Pendiente |
 | S-3 | `getUser` acepta cualquier token vigente sin consultar la sesión; el token no lleva id de sesión; la sesión del registro nace activa sin 2FA | `ValidatorsServiceTest`, `JwtServiceTest`, `SecurityServiceTest` | ADR-014 | Pendiente — **confirmado** |
 | S-4 | El código 2FA siempre empieza por `00` (10 000 valores); `validatecode2FA` no comprueba vencimiento ni limita intentos | `JwtServiceTest`, `SecurityServiceTest` | ADR-014 | Pendiente |
