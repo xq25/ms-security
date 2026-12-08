@@ -11,6 +11,28 @@ Nada de lo descrito como hallazgo se comprobó con una llamada real: sale de lee
 
 ---
 
+## 0. Hallazgos graves pendientes
+
+Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El detalle está en la sección 4; aquí quedan para tratarlos y seguir su estado. Cada uno se cierra con su ADR y su PR, y se actualiza esta tabla.
+
+| Prioridad | Hallazgo | Riesgo | Detalle | Fase | Estado |
+|---|---|---|---|---|---|
+| 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios, explotable hoy | S-1 | 5 (adelantable) | Pendiente |
+| 2 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
+| 3 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
+| 4 | Tokens y cabecera `Authorization` impresos en los logs | Fuga de credenciales | S-8 | 2 | Pendiente |
+| 5 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
+| 6 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (a confirmar con prueba) |
+| 7 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
+| 8 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Pendiente |
+| 9 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Pendiente (a confirmar con prueba) |
+| 10 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Pendiente |
+| 11 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Pendiente |
+
+Mientras no se corrijan las prioridades 1 a 3, **no asignar a `Patient` las rutas `GET/PUT /api/users/?`** y revisar que el id del rol `admin` no se exponga en el front ni en respuestas públicas.
+
+---
+
 ## 1. Propósito y principios
 
 ms-security es el servicio de identidad del sistema: usuarios, perfiles, sesiones, login (manual con captcha + 2FA, y OAuth con Firebase), roles, permisos por ruta y la decisión `authorize` que usa ms-clasificator.
