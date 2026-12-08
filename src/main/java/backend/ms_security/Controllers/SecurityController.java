@@ -22,7 +22,8 @@ public class SecurityController {
     // REGISTER CON ASIGNACION DE ROLE POR DEFECTO
     @PostMapping("register")
     public ResponseEntity<ApiResponse<Session>> registerWithDefaultRole(@RequestBody RegisterRequest registerRequest) {
-        ApiResponse<Session> response = this.theSecurityService.register(registerRequest.getUser(), registerRequest.getDefaultRoleId() );
+        // registerRequest.getDefaultRoleId() se acepta por compatibilidad con el front, pero se ignora (ADR-014, S-1).
+        ApiResponse<Session> response = this.theSecurityService.register(registerRequest.getUser());
         if (response.isSuccess()){
             return ResponseEntity.ok(response);
         } else {

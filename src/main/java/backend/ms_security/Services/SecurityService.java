@@ -50,8 +50,13 @@ public class SecurityService {
     @Value("${rest.expiration}")
     private Long RESET_TOKEN_EXPIRATION;
 
-    // Register With DefaultRole
-    public ApiResponse<Session> register(User newUser, String defaultRoleId) {
+    // Rol que recibe todo usuario registrado por la ruta pública (ADR-014, S-1).
+    @Value("${default.role.patient}")
+    private String DEFAULT_PATIENT_ROLE_ID;
+
+    // Register With DefaultRole: el rol lo decide el servidor, nunca el cliente (ADR-014, S-1).
+    public ApiResponse<Session> register(User newUser) {
+        String defaultRoleId = DEFAULT_PATIENT_ROLE_ID;
         User theActualUser = this.theUserService.findByEmail(newUser.getEmail()).getData();
 
         // Validamos que el rol por defecto sea válido

@@ -17,19 +17,21 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 
 | Prioridad | Hallazgo | Riesgo | Detalle | Fase | Estado |
 |---|---|---|---|---|---|
-| 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios, explotable hoy | S-1 | 5 (adelantable) | Pendiente |
-| 2 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
-| 3 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
-| 4 | Tokens y cabecera `Authorization` impresos en los logs | Fuga de credenciales | S-8 | 2 | Pendiente |
-| 5 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
-| 6 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (a confirmar con prueba) |
-| 7 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
-| 8 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Pendiente |
-| 9 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Pendiente (a confirmar con prueba) |
-| 10 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Pendiente |
-| 11 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Pendiente |
+| 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios | S-1 | Adelantada | Corregido (`fix/registro-rol-por-defecto`) |
+| 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor` | S-14 | Adelantada | Corregido (`fix/assign-role-secret-key`) |
+| 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
+| 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
+| 5 | Tokens y cabecera `Authorization` impresos en los logs | Fuga de credenciales | S-8 | 2 | Pendiente |
+| 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
+| 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
+| 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
+| 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Pendiente |
+| 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Pendiente (confirmado con prueba) |
+| 11 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Pendiente |
+| 12 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Pendiente |
+| 13 | Los roles del sistema se pueden renombrar, duplicar o borrar desde la API (ms-clasificator decide quién es admin por el nombre) | Escalada para quien tenga las rutas de roles | S-15 | 6 | Pendiente (confirmado con prueba) |
 
-Mientras no se corrijan las prioridades 1 a 3, **no asignar a `Patient` las rutas `GET/PUT /api/users/?`** y revisar que el id del rol `admin` no se exponga en el front ni en respuestas públicas.
+Mientras no se corrijan las prioridades 1 a 4, **no asignar a `Patient` las rutas `GET/PUT /api/users/?`** y revisar que el id del rol `admin` no se exponga en el front ni en respuestas públicas.
 
 ---
 
@@ -192,17 +194,19 @@ src/main/java/backend/ms_security/
 |---|---|---|---|
 | S-1 | **El registro público acepta el rol del cliente.** `POST /api/public/security/register` recibe `defaultRoleId` en el cuerpo y lo asigna sin restricción: cualquiera que conozca el id del rol `admin` puede registrarse como administrador. | Escalada de privilegios | `SecurityService.register` |
 | S-2 | **Clave JWT aleatoria por arranque** (`Keys.secretKeyFor(HS512)`): cada reinicio invalida todas las sesiones y no permite varias instancias. `jwt.secret` existe en la configuración pero no se usa. | Disponibilidad / escalado | `JwtService` |
-| S-3 | **El token no se revoca:** `getUser` solo valida firma y vencimiento; no consulta la `Session`. `logout` marca la sesión pero el JWT sigue sirviendo hasta que vence. Además el token del login no exige que la sesión haya pasado el 2FA (`active`). *A confirmar con prueba.* | Sesiones robadas siguen vivas | `ValidatorsService.getUser` |
+| S-3 | **El token no se revoca:** `getUser` solo valida firma y vencimiento; no consulta la `Session`. `logout` marca la sesión pero el JWT sigue sirviendo hasta que vence. Además el token del login no exige que la sesión haya pasado el 2FA (`active`). *Confirmado con prueba (fase 1).* | Sesiones robadas siguen vivas | `ValidatorsService.getUser` |
 | S-4 | **Código 2FA débil:** `nextInt(10000)` formateado a 6 dígitos → solo 10 000 valores (`00xxxx`). `validateCode2FA` es público y sin límite de intentos ni de vencimiento comprobado en servidor. | Fuerza bruta del 2FA | `JwtService.generateCode2FA`, `SecurityService.validatecode2FA` |
 | S-5 | **El token de reset es una sesión completa:** `get-temporal-session` convierte el token del correo en una sesión con todos los roles del usuario, no en un permiso limitado a cambiar la contraseña. | Alcance excesivo | `SecurityService.getTemporalSession` |
 | S-6 | **Contraseñas con SHA-256 sin sal** y comparación con `equals`. | Hashes reversibles por diccionario si se filtran | `EncryptionService` |
-| S-7 | **Usuarios OAuth con contraseña `"OAUTH_USER"`** hasheada: cualquiera que conozca el correo de un usuario OAuth podría entrar con login manual usando esa cadena (si pasa captcha y 2FA al correo). *A confirmar.* | Suplantación | `SecurityService.loginOAuth` |
+| S-7 | **Usuarios OAuth con contraseña `"OAUTH_USER"`** hasheada: cualquiera que conozca el correo de un usuario OAuth podría entrar con login manual usando esa cadena (si pasa captcha y 2FA al correo). *Confirmado con prueba (fase 1).* | Suplantación | `SecurityService.loginOAuth` |
 | S-8 | **Tokens y headers en los logs** (`System.out` de `Authorization` y del Bearer). | Fuga de credenciales | `ValidatorsService` |
 | S-9 | **`GET /api/sessions` y `GET /api/sessions/{id}`** devuelven token y código 2FA de las sesiones. | Fuga de credenciales (si el rol tiene la ruta) | `SessionController` |
 | S-10 | **`secretKey` entre servicios** comparado con `equals` (no en tiempo constante) y con valor por defecto en la configuración. | Débil ante filtración | `SecurityGetwayController` |
 | S-11 | **Coincidencia de permisos por regex** (`[0-9a-fA-F]{24}|\d+` → `?`): `me` no coincide con `?`, un documento `CC10203040` queda `CC?` (un permiso por tipo de documento), y cualquier segmento numérico de cualquier ruta se vuelve comodín. | Permisos frágiles y difíciles de razonar | `ValidatorsService.evaluateRolePermission` |
 | S-12 | **Sin límite de intentos** en login, 2FA, reset ni registro. | Fuerza bruta / abuso | todo `/api/public/security/**` |
 | S-13 | El front llama a `/api/public/security/user-exist/email/{email}` y `/user/email/{email}`, que **no existen** en ms-security (existen bajo `getway/security/api`, con `secretKey`). Código muerto o roto. | Contrato inconsistente | `security.ts:151,159` del front |
+| S-14 | **`assign-role` sin `secretKey`:** las otras rutas de `getway` la validan, esta no. nginx reenvía `/api/security/**` sin filtrar, así que la ruta es accesible desde fuera y permite asignarse `doctor` o `patient`. Hallado en la fase 1. | Escalada de privilegios | `SecurityGetwayController.assingDefaultRole` |
+| S-15 | **Roles del sistema sin protección:** `Role.name` no es único y la API permite renombrar, duplicar o borrar `admin`, `doctor` o `patient`. Hallado en la fase 1; se corrige con ADR-010. | Escalada / pérdida de asignaciones | `RoleService` |
 
 ### 4.3 Hallazgos fuera de ms-security (para el equipo de ms-clasificator)
 
