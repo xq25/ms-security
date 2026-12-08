@@ -1,0 +1,38 @@
+# ADR-015: Endurecimiento: límites, registro, sesiones y secreto entre servicios
+
+- **Estado:** Aceptado
+- **Fecha:** 2026-12-08
+- **Área:** Seguridad / Infraestructura
+- **Cierra:** S-8, S-9, S-10, S-12 y S-13 del [plan](../refactor/PLAN-REFACTOR.md)
+
+## Decisión
+
+### S-8. Registro sin secretos y auditoría
+- Se elimina `System.out`; se usa el logger con niveles.
+- Nunca se registran tokens, códigos 2FA, contraseñas ni la cabecera `Authorization`.
+- Se registran (quién, cuándo, sobre quién, resultado): inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos.
+
+### S-9. Sesiones sin secretos
+- `GET /api/sessions` y `GET /api/sessions/{id}` responden un DTO sin token ni código 2FA.
+
+### S-10. `secretKey` entre servicios
+- Se compara en tiempo constante (`MessageDigest.isEqual`).
+- El valor sale de una variable de entorno o secreto; se quitan los valores por defecto de los archivos versionados. Si falta, el servicio no arranca.
+- El valor no cambia: ms-clasificator no se entera (plan, 7.1, condición 7).
+- nginx no publica `getway/security/api/**` hacia el exterior.
+
+### S-12. Límite de intentos
+- En nginx (`limit_req`), sin dependencias: `login`, `login/oauth/**`, `validateCode2FA`, `reset-password`, `get-temporal-session` y `register`, por IP.
+- **Nunca** sobre `authorize`, `permissions-validation` ni `getway/**`: ms-clasificator llama a `authorize` en cada petición (plan, 7.1, condición 5).
+- El límite por sesión del 2FA está en [ADR-014](ADR-014-autenticacion-y-sesiones.md).
+
+### S-13. Rutas inexistentes que llama el front
+- El front llama a `/api/public/security/user-exist/email/{email}` y `/user/email/{email}`, que no existen. Se eliminan del front; ms-security no las agrega.
+
+## Alternativas consideradas
+- **Limitador dentro de la aplicación con una librería (Bucket4j o similar).** Requiere aprobar una dependencia y no protege si hay varias instancias sin almacenamiento compartido. nginx cubre el caso sin dependencias.
+- **Colección de auditoría en Mongo.** Se deja para más adelante; el logger cubre la necesidad actual.
+
+## Consecuencias
+- La configuración de nginx del despliegue forma parte del cambio.
+- Varios usuarios detrás de una misma IP comparten el límite; los valores se ajustan al probar.

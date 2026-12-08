@@ -1,0 +1,47 @@
+# ADR-007: Puertos hacia servicios externos y manejo de sus errores
+
+- **Estado:** Aceptado
+- **Fecha:** 2026-12-08
+- **Área:** Arquitectura
+- **Equivale a:** ms-clasificator ADR-009 y ADR-012
+
+## Contexto
+Los servicios usan directamente JJWT (`JwtService`), Firebase Admin (`FirebaseAuthService`), `RestTemplate` hacia ms-notifications (`NotificationService`), hacia reCAPTCHA (`CaptchaService`) y hacia ms-clasificator (`ClasificatorService`). Cada uno maneja los fallos a su manera, y los servicios de aplicación dependen de esas clases concretas.
+
+## Decisión
+
+### 1. Puertos
+| Puerto (`application/port/out`) | Feature | Adaptador (`infrastructure/...`) | Reemplaza a |
+|---|---|---|---|
+| `TokenIssuer` / `TokenVerifier` | `auth` | `jwt/JjwtTokenAdapter` | `JwtService` |
+| `PasswordHasher` | `auth` | `crypto/Pbkdf2PasswordHasher` ([ADR-012](ADR-012-hash-de-contrasenas.md)) | `EncryptionService` |
+| `ExternalIdentityVerifier` | `auth` | `firebase/FirebaseIdentityVerifier` | `FirebaseAuthService` |
+| `NotificationSender` | `auth` | `http/MsNotificationsSender` | `NotificationService` |
+| `CaptchaVerifier` | `auth` | `http/RecaptchaVerifier` | `CaptchaService` |
+| `PhotoStorage` | `user` | `storage/LocalPhotoStorage` | `PhotoStorageService` |
+| `ClinicalRelationChecker` | `user` | `http/MsClasificatorClient` (en `integration`) | `ClasificatorService` |
+| `CurrentActor` | `access` | `platform/security/RequestCurrentActor` | `ValidatorsService.getUser(request)` |
+
+- Los puertos usan tipos propios: nada de `RestTemplate`, `HttpServletRequest`, `MultipartFile`, `Claims` ni `FirebaseToken` en `application`.
+- El cliente hacia ms-notifications es HTTP (no SMTP directo); el plan decía `SmtpNotificationSender` y se corrige aquí.
+
+### 2. Errores
+- El adaptador detecta el fallo y lanza una excepción propia del puerto; nunca devuelve `null` ni datos incompletos.
+- Se distinguen dos casos:
+  - **El servicio externo no está disponible** (red, error HTTP, respuesta ilegible): `ExternalServiceException` → **503**.
+  - **El servicio responde que no** (captcha inválido, token de Firebase inválido): excepción de dominio → **400** o **401**, según el caso.
+- La traducción a HTTP se hace una sola vez, en `shared/GlobalExceptionHandler`, con `ApiResponse`.
+- **Regla de borrado de usuario:** si ms-clasificator no responde a `exist-relation`, el borrado **falla** (503). No se borra un usuario sin saber si tiene relación clínica.
+- Donde este contrato cambia el comportamiento actual, el cambio se aplica en una rama `fix/` con su prueba de caracterización modificada ([ADR-005](ADR-005-estrategia-de-pruebas.md)), no dentro del refactor.
+
+### 3. `CurrentActor`
+- El `SecurityInterceptor` resuelve el usuario del token una sola vez y lo deja en la petición.
+- Los servicios obtienen `userId` y roles desde el puerto `CurrentActor`, no leyendo la cabecera.
+
+## Alternativas consideradas
+- **Mantener las clases concretas en `application`.** Se descarta: incumple [ADR-001](ADR-001-arquitectura-hexagonal-por-feature.md) y obliga a simular clases HTTP en las pruebas.
+
+## Consecuencias
+- Cambiar de librería de JWT, de proveedor OAuth o de servicio de correo solo requiere un adaptador.
+- El mismo fallo produce siempre la misma respuesta.
+- Agregar un servicio externo implica: puerto, adaptador, excepción propia y su traducción en el `GlobalExceptionHandler`.
