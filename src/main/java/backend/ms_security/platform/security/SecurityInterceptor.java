@@ -1,5 +1,7 @@
 package backend.ms_security.platform.security;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.ValidationResult;
 import backend.ms_security.access.application.ValidatorsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +20,8 @@ import java.util.Map;
 // Implementamos el interceptor propio de Spring Boot (Handler Interceptor). Este es el celador que va a validar quien entra y no. Mediante ValidationService
 public class SecurityInterceptor implements HandlerInterceptor {
 
+    private static final Logger log = LoggerFactory.getLogger(SecurityInterceptor.class);
+
     private final ValidatorsService validatorService; // Inyectamos las validaciones
 
     public SecurityInterceptor(ValidatorsService validatorService) {
@@ -35,7 +39,7 @@ public class SecurityInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        System.out.println("[SecurityInterceptor] " + request.getMethod() + " " + request.getRequestURI());
+        log.debug("{} {}", request.getMethod(), request.getRequestURI());
 
         ValidationResult result = this.validatorService.validationRolePermission(
                 request, request.getRequestURI(), request.getMethod()

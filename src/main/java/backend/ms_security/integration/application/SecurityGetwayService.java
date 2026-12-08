@@ -1,5 +1,7 @@
 package backend.ms_security.integration.application;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
@@ -12,6 +14,8 @@ import java.util.Map;
 
 @Service
 public class SecurityGetwayService {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityGetwayService.class);
     private final String DEFAULT_PATIENT_ID;
 
     private final String DEFAULT_DOCTOR_ID;
@@ -57,7 +61,7 @@ public class SecurityGetwayService {
         if (roleId == null) {
             return ApiResponse.error("Rol no permitido");
         }
-        System.out.println("Validaciones exitosas");
+        log.debug("Validaciones exitosas");
         // Devolvemos la misma respuesta, sea un fallo o un acierto
         return this.theUserRoleService.addUserRole(userId, roleId);
 

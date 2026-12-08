@@ -1,5 +1,7 @@
 package backend.ms_security.platform.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -11,6 +13,8 @@ import java.io.InputStream;
 
 @Configuration
 public class FirebaseConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(FirebaseConfig.class);
 
     @PostConstruct
     public void initFirebase() {
@@ -26,14 +30,13 @@ public class FirebaseConfig {
                         .build();
 
                 FirebaseApp.initializeApp(options);
-                System.out.println("✅ Firebase inicializado correctamente");
+                log.info("Firebase inicializado correctamente");
 
             } else {
-                System.out.println("✅ Firebase ya estaba inicializado");
+                log.info("Firebase ya estaba inicializado");
             }
         } catch (Exception e) {
-            System.out.println("❌ Error al inicializar Firebase: " + e.getMessage());
-            e.printStackTrace();
+            log.error("Error al inicializar Firebase", e);
         }
     }
 }

@@ -4,6 +4,7 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.integration.application.SecurityGetwayService;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,6 +32,7 @@ class SecurityGetwayControllerContractTest {
     private static final String BASE = "/getway/security/api/";
     private static final String SECRET = "secreto-de-prueba";
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
+    private static final String PASSWORD_HASH = "hash-de-la-clave";
 
     private SecurityGetwayService gatewayService;
     private MockMvc mockMvc;
@@ -91,7 +94,7 @@ class SecurityGetwayControllerContractTest {
     class AssignRole {
 
         private UserRole userRole() {
-            return new UserRole(new User(USER_ID, "Doctor", "d@test.local", null), new Role("r-doctor", "Doctor", ""));
+            return new UserRole(new User(USER_ID, "Doctor", "d@test.local", PASSWORD_HASH), new Role("r-doctor", "Doctor", ""));
         }
 
         @Test
@@ -104,6 +107,21 @@ class SecurityGetwayControllerContractTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.message").value("Rol asignado al usuario correctamente"));
+        }
+
+        @Test
+        @DisplayName("S-8: no registra la respuesta (incluiría el hash de la contraseña)")
+        void noRegistraElHash() throws Exception {
+            when(gatewayService.assignDefaultRole(USER_ID, "doctor"))
+                    .thenReturn(ApiResponse.success(userRole(), "Rol asignado al usuario correctamente"));
+
+            try (LogCapture logs = LogCapture.of(SecurityGetwayController.class)) {
+                mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
+                        .andExpect(status().isOk());
+
+                assertFalse(logs.text().isEmpty(), "debe registrar algo para que la prueba tenga sentido");
+                assertFalse(logs.text().contains(PASSWORD_HASH), logs.text());
+            }
         }
 
         @Test

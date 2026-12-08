@@ -11,6 +11,10 @@
 - Se elimina `System.out`; se usa el logger con niveles.
 - Nunca se registran tokens, códigos 2FA, contraseñas ni la cabecera `Authorization`.
 - Se registran (quién, cuándo, sobre quién, resultado): inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos.
+- Los correos se registran enmascarados (`a***@dominio.com`).
+- **Por etapas** (decisión del 2026-12-08):
+  - **Fase 2** (`fix/logger-sin-secretos`): registro sin secretos.
+  - **Fase 3**: la auditoría, porque hoy los servicios no conocen al usuario que actúa (solo el interceptor) y hace falta al dividir los servicios.
 
 ### S-9. Sesiones sin secretos
 - `GET /api/sessions` y `GET /api/sessions/{id}` responden un DTO sin token ni código 2FA.

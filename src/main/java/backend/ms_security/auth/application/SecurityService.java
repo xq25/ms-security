@@ -1,5 +1,7 @@
 package backend.ms_security.auth.application;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.AuthorizationDecision;
 import backend.ms_security.access.application.AuthorizationResult;
 import backend.ms_security.access.application.RoleService;
@@ -30,6 +32,8 @@ import com.google.firebase.auth.FirebaseToken;
 
 @Service
 public class SecurityService {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityService.class);
 
     private final UserService theUserService;
 
@@ -145,7 +149,7 @@ public class SecurityService {
         Session session2FA = null;
 
         if (!theCaptchaService.validate(captchaToken)) {
-            System.out.println("❌ Captcha inválido o score bajo");
+            log.warn("Captcha inválido o score bajo");
             return null;
         }
 
@@ -243,7 +247,7 @@ public class SecurityService {
         Date expiryDate = this.theJwtService.getExpirationFromToken(token);
 
         if (this.theSessionService.isTokenAlreadyUsed(token)) {
-            System.out.println("❌ Token ya utilizado, acceso denegado");
+            log.warn("Token ya utilizado, acceso denegado");
             return null;
         }
 

@@ -1,5 +1,7 @@
 package backend.ms_security.auth.infrastructure.jwt;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.user.domain.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
@@ -16,6 +18,8 @@ import java.util.HashMap;
 import java.util.Map;
 @Service
 public class JwtService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     // Necesitamos dos variables de entorno para que JWT funcione. SecretKey y expiration. La secretkey puede ser fija y ser cargada desde el propierties o generarse cada vez que se corre el aplicativo
 
     private final Long expiration; // Expiración del token: tiempo de expiración del token en milisegundos.
@@ -85,7 +89,7 @@ public class JwtService {
             }
         } catch (SignatureException ex) {
             // La firma del token es inválida
-            System.out.println(ex.getCause());
+            log.warn("Firma de JWT inválida");
             validation = false;
         } catch (Exception e) {
             // Otra excepción

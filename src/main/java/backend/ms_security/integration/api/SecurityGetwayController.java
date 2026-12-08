@@ -1,5 +1,7 @@
 package backend.ms_security.integration.api;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.integration.application.SecurityGetwayService;
 import backend.ms_security.shared.api.ApiResponse;
@@ -15,6 +17,8 @@ import java.security.MessageDigest;
 @RestController
 @RequestMapping("getway/security/api")
 public class SecurityGetwayController {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityGetwayController.class);
 
     private final SecurityGetwayService theSecurityGetwayService;
 
@@ -95,8 +99,8 @@ public class SecurityGetwayController {
 
         ApiResponse<UserRole> response = this.theSecurityGetwayService.assignDefaultRole(userId, defaultRoleKey);
 
-        System.out.println(defaultRoleKey);
-        System.out.println("Respuesta del controlador: " + response);
+        // S-8: no se registra la respuesta; su toString incluye el hash de la contraseña (ADR-015).
+        log.debug("Asignación del rol por defecto '{}': éxito={}", defaultRoleKey, response.isSuccess());
         if(response.isSuccess()){
             return ResponseEntity.ok(response);
         } else {
