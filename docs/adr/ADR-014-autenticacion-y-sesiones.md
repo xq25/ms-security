@@ -1,0 +1,51 @@
+# ADR-014: Autenticación y sesiones
+
+- **Estado:** Aceptado
+- **Fecha:** 2026-12-08
+- **Área:** Seguridad
+- **Cierra:** S-1, S-2, S-3, S-4, S-5 y S-7 del [plan](../refactor/PLAN-REFACTOR.md)
+
+## Contexto
+Hallazgos de autenticación, todos en `SecurityService`, `JwtService` y `ValidatorsService`. S-3 y S-7 están "a confirmar": se confirman con una prueba antes de corregirlos ([ADR-005](ADR-005-estrategia-de-pruebas.md)).
+
+## Decisión
+
+### S-1. El cliente no elige rol en el registro
+- `POST /api/public/security/register` asigna siempre el rol `patient` ([ADR-010](ADR-010-roles-permisos-y-script-de-inicializacion.md)).
+- `RegisterRequest.defaultRoleId` se acepta y se ignora, para no romper al front; se quita del front después.
+
+### S-2. Clave JWT estable
+- La clave sale de la configuración (`jwt.secret`, desde variable de entorno o secreto del despliegue), con al menos 64 bytes para HS512.
+- Si falta o es corta, el servicio **no arranca**. Se elimina `Keys.secretKeyFor(HS512)`.
+- Rotarla es un cambio de configuración en el despliegue (cierra todas las sesiones).
+
+### S-3. El token corresponde a una sesión viva
+- El JWT lleva el id de su sesión (`sid`).
+- Al validar el token se comprueba que la sesión exista, haya superado el 2FA y no esté cerrada. Es una lectura por índice (plan, 7.1, condición 6).
+- `logout` cierra la sesión: el token deja de servir aunque no haya vencido.
+- Para ms-clasificator, un token revocado llega en `authorize` como `userId: null` y lo responde con `401`, como hoy.
+
+### S-4. Segundo factor
+- Código de 6 dígitos reales (`000000`–`999999`) con `SecureRandom`.
+- Vence a los 5 minutos, comprobado en el servidor.
+- Máximo 5 intentos por sesión; al superarlos la sesión se invalida y hay que iniciar sesión de nuevo.
+
+### S-5. El token de reset no es una sesión completa
+- El token del correo es de un solo uso y tiene alcance `password-reset`.
+- `get-temporal-session` conserva su ruta, pero devuelve una sesión que **solo** permite `PUT /api/users/{id}/password` del propio usuario ([ADR-009](ADR-009-la-contrasena-nunca-sale.md)); cualquier otra ruta responde `401`.
+- Al cambiar la contraseña el token se consume.
+
+### S-7. Usuarios OAuth sin contraseña utilizable
+- Un usuario creado por OAuth no tiene contraseña que sirva para el login manual.
+- Las cuentas que hoy tienen el hash de `"OAUTH_USER"` se tratan igual: el login manual se rechaza con el mismo mensaje genérico que una contraseña incorrecta. Se detectan en el login, sin script.
+- Si el usuario quiere login manual, usa "olvidé mi contraseña".
+
+## Alternativas consideradas
+- **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.
+- **Mantener el reset como sesión completa.** Se descarta: un enlace de correo daría acceso a todo.
+
+## Consecuencias
+- Reiniciar el servicio ya no cierra las sesiones, y puede haber varias instancias.
+- `authorize` agrega una lectura de sesión por petición.
+- El front necesita usar la ruta nueva de contraseña en el reset (coordinado con [ADR-009](ADR-009-la-contrasena-nunca-sale.md)).
+- Cada punto se implementa en su propia rama `fix/`.

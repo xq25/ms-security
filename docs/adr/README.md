@@ -13,6 +13,21 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | # | Título | Estado | Área |
 |---|--------|--------|------|
 | [001](ADR-001-arquitectura-hexagonal-por-feature.md) | Arquitectura hexagonal organizada por feature | Aceptado | Arquitectura |
+| [002](ADR-002-convencion-de-nombres-y-paquetes.md) | Convención de nombres y paquetes; preservar contrato al renombrar | Aceptado | Código |
+| [003](ADR-003-politica-de-dependencias.md) | Política de incorporación de dependencias | Aceptado | Gobierno |
+| [004](ADR-004-estrategia-de-ramas-e-integracion.md) | Estrategia de ramas, integración vía PR y manejo de decisiones (D-8) | Aceptado | Gobierno |
+| [005](ADR-005-estrategia-de-pruebas.md) | Estrategia de pruebas (caracterización primero) | Aceptado | Calidad |
+| [006](ADR-006-puertos-de-persistencia.md) | Puertos de persistencia sobre Spring Data Mongo | Aceptado | Persistencia |
+| [007](ADR-007-puertos-hacia-servicios-externos.md) | Puertos hacia servicios externos y manejo de sus errores | Aceptado | Arquitectura |
+| [008](ADR-008-pertenencia-de-usuarios-y-perfiles.md) | Pertenencia de usuarios y perfiles (D-6) | Aceptado | Seguridad |
+| [009](ADR-009-la-contrasena-nunca-sale.md) | La contraseña nunca sale; cambio de contraseña aparte | Aceptado | Seguridad / Contrato de API |
+| [010](ADR-010-roles-permisos-y-script-de-inicializacion.md) | Roles, permisos mínimos y script de inicialización (D-1, D-2, D-3, D-7) | Aceptado | Seguridad / Persistencia |
+| [011](ADR-011-defense-in-depth.md) | Defense in Depth: controles por capa | Aceptado | Seguridad |
+| [012](ADR-012-hash-de-contrasenas.md) | Hash de contraseñas con PBKDF2 y migración en el login (D-4) | Aceptado | Seguridad / Persistencia |
+| [013](ADR-013-coincidencia-de-permisos-por-patron.md) | Coincidencia de permisos por patrón de ruta (D-5) | Aceptado | Seguridad |
+| [014](ADR-014-autenticacion-y-sesiones.md) | Autenticación y sesiones (S-1…S-5, S-7) | Aceptado | Seguridad |
+| [015](ADR-015-endurecimiento.md) | Endurecimiento: límites, registro, sesiones y secreto entre servicios | Aceptado | Seguridad / Infraestructura |
+| [016](ADR-016-registros-publicos-de-ms-clasificator.md) | Registros públicos de ms-clasificator (D-9) | Propuesto | Seguridad / Arquitectura |
 
 ## Plantilla
 
