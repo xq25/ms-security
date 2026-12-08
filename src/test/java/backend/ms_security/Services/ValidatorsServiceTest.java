@@ -6,6 +6,8 @@ import backend.ms_security.Repositories.RolePermissionRepository;
 import backend.ms_security.Repositories.UserRepository;
 import backend.ms_security.Repositories.UserRoleRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,6 +15,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -127,5 +132,86 @@ class ValidatorsServiceTest {
 
         assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult());
         verifyNoInteractions(jwtService);
+    }
+
+    // ---- Caracterización de la fase 1 (ADR-005) ----
+
+    @Nested
+    @DisplayName("Normalización de la URL (S-11)")
+    class NormalizacionDeUrl {
+
+        private void evaluarYVerificar(String url, String permisoBuscado) {
+            tokenValido();
+            validatorsService.evaluateRolePermission(request, url, "GET");
+            verify(permissionRepository).getPermission(permisoBuscado, "GET");
+        }
+
+        @Test
+        @DisplayName("ObjectIds y números se reemplazan por ?")
+        void idsYNumeros() {
+            evaluarYVerificar("/api/users/665f1c2a9b1e8a3d4c5b6a71/session/12", "/api/users/?/session/?");
+        }
+
+        @Test
+        @DisplayName("BUG CONOCIDO S-11: \"me\" no se reemplaza y necesita su propio permiso")
+        void meNoSeReemplaza() {
+            evaluarYVerificar("/api/medical-images/undianosed/doctor/me/image-type/5",
+                    "/api/medical-images/undianosed/doctor/me/image-type/?");
+        }
+
+        @Test
+        @DisplayName("BUG CONOCIDO S-11: un documento CC10203040 queda CC? (un permiso por tipo de documento)")
+        void documentoConPrefijo() {
+            evaluarYVerificar("/api/patients/document/CC10203040", "/api/patients/document/CC?");
+        }
+
+        @Test
+        @DisplayName("BUG CONOCIDO S-11: cualquier número de cualquier segmento se vuelve comodín")
+        void numerosQueNoSonIds() {
+            evaluarYVerificar("/api/v2/users", "/api/v?/users");
+        }
+    }
+
+    @Test
+    @DisplayName("BUG CONOCIDO S-3: un token válido basta: no se consulta la sesión (ni si se cerró ni si pasó el 2FA)")
+    void noConsultaLaSesion() {
+        tokenValido();
+
+        User result = validatorsService.getUser(request);
+
+        assertEquals(USER_ID, result.getId());
+        verify(jwtService).validateToken(TOKEN);
+        verify(jwtService).getUserFromToken(TOKEN);
+        verify(userRepository).findById(USER_ID);
+        verifyNoMoreInteractions(jwtService, userRepository);
+        verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
+    }
+
+    @Test
+    @DisplayName("token vigente pero de un usuario borrado: no hay usuario")
+    void usuarioBorrado() {
+        when(jwtService.validateToken(TOKEN)).thenReturn(true);
+        when(jwtService.getUserFromToken(TOKEN)).thenReturn(user);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+
+        assertNull(validatorsService.getUser(request));
+    }
+
+    @Test
+    @DisplayName("BUG CONOCIDO S-8: imprime en la salida estándar la cabecera Authorization y el token")
+    void imprimeElToken() {
+        tokenValido();
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            validatorsService.getUser(request);
+        } finally {
+            System.setOut(original);
+        }
+
+        String output = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("Header Bearer " + TOKEN), output);
+        assertTrue(output.contains("Bearer Token: " + TOKEN), output);
     }
 }
