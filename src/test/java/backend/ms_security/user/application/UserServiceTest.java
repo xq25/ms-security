@@ -7,7 +7,6 @@ import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
 import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
 import backend.ms_security.integration.infrastructure.http.ClasificatorService;
-import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
@@ -25,6 +24,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
+import static backend.ms_security.support.DomainAssertions.assertConflict;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -62,10 +63,9 @@ class UserServiceTest {
         void find() {
             when(userRepository.findAll()).thenReturn(List.of(stored));
 
-            ApiResponse<List<User>> response = userService.find();
+            List<User> response = userService.find();
 
-            assertEquals(List.of(stored), response.getData());
-            assertEquals("Usuarios obtenidos correctamente", response.getMessage());
+            assertEquals(List.of(stored), response);
         }
 
         @Test
@@ -73,11 +73,9 @@ class UserServiceTest {
         void findByIdDevuelveCualquierUsuario() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
-            ApiResponse<User> response = userService.findById(USER_ID);
+            User response = userService.findById(USER_ID);
 
-            assertTrue(response.isSuccess());
-            assertEquals("Usuario encontrado", response.getMessage());
-            assertEquals(stored.getPassword(), response.getData().getPassword());
+            assertEquals(stored.getPassword(), response.getPassword());
         }
 
         @Test
@@ -85,10 +83,7 @@ class UserServiceTest {
         void findByIdInexistente() {
             when(userRepository.findById("x")).thenReturn(Optional.empty());
 
-            ApiResponse<User> response = userService.findById("x");
-
-            assertFalse(response.isSuccess());
-            assertEquals("Usuario no encontrado", response.getMessage());
+            assertNotFound("Usuario no encontrado", () -> userService.findById("x"));
         }
 
         @Test
@@ -97,8 +92,8 @@ class UserServiceTest {
             when(userRepository.getUserByEmail("ana@test.local")).thenReturn(stored);
             when(userRepository.getUserByEmail("otro@test.local")).thenReturn(null);
 
-            assertSame(stored, userService.findByEmail("ana@test.local").getData());
-            assertEquals("Usuario no encontrado", userService.findByEmail("otro@test.local").getMessage());
+            assertSame(stored, userService.findByEmail("ana@test.local"));
+            assertNotFound("Usuario no encontrado", () -> userService.findByEmail("otro@test.local"));
         }
 
         @Test
@@ -121,7 +116,7 @@ class UserServiceTest {
         void hasheaConSha256() {
             when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            User result = userService.create(new User(null, "Ana", "ana@test.local", "123456")).getData();
+            User result = userService.create(new User(null, "Ana", "ana@test.local", "123456"));
 
             assertEquals("8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92", result.getPassword());
         }
@@ -136,11 +131,10 @@ class UserServiceTest {
         void actualizaNombreYCorreo() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
-            ApiResponse<User> response = userService.update(USER_ID, new User(null, "Ana María", "nueva@test.local", "Clave123"));
+            User response = userService.update(USER_ID, new User(null, "Ana María", "nueva@test.local", "Clave123"));
 
-            assertTrue(response.isSuccess());
-            assertEquals("Ana María", response.getData().getName());
-            assertEquals("nueva@test.local", response.getData().getEmail());
+            assertEquals("Ana María", response.getName());
+            assertEquals("nueva@test.local", response.getEmail());
             verify(userRepository).save(stored);
         }
 
@@ -150,7 +144,7 @@ class UserServiceTest {
             String hashActual = stored.getPassword();
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
-            User result = userService.update(USER_ID, new User(null, "Ana", "ana@test.local", hashActual)).getData();
+            User result = userService.update(USER_ID, new User(null, "Ana", "ana@test.local", hashActual));
 
             assertNotEquals(hashActual, result.getPassword());
             assertEquals(encryptionService.convertSHA256(hashActual), result.getPassword());
@@ -172,7 +166,7 @@ class UserServiceTest {
             User otro = new User("otro-id", "Luis", "luis@test.local", "hash");
             when(userRepository.findById("otro-id")).thenReturn(Optional.of(otro));
 
-            assertTrue(userService.update("otro-id", new User(null, "Hackeado", "atacante@test.local", "nueva")).isSuccess());
+            assertDoesNotThrow(() -> userService.update("otro-id", new User(null, "Hackeado", "atacante@test.local", "nueva")));
             assertEquals("atacante@test.local", otro.getEmail());
         }
 
@@ -181,7 +175,7 @@ class UserServiceTest {
         void inexistente() {
             when(userRepository.findById("x")).thenReturn(Optional.empty());
 
-            assertEquals("Usuario no encontrado", userService.update("x", new User()).getMessage());
+            assertNotFound("Usuario no encontrado", () -> userService.update("x", new User()));
         }
     }
 
@@ -199,10 +193,7 @@ class UserServiceTest {
             when(profileRepository.findProfileByUserID(USER_ID)).thenReturn(profile);
             when(userRoleRepository.getRolesByUser(USER_ID)).thenReturn(roles);
 
-            ApiResponse<Void> response = userService.delete(USER_ID);
-
-            assertTrue(response.isSuccess());
-            assertEquals("Usuario eliminado correctamente", response.getMessage());
+            assertDoesNotThrow(() -> userService.delete(USER_ID));
             verify(profileRepository).delete(profile);
             verify(userRoleRepository).deleteAll(roles);
             verify(userRepository).delete(stored);
@@ -225,10 +216,7 @@ class UserServiceTest {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(clasificatorService.existRelation(USER_ID)).thenReturn(true);
 
-            ApiResponse<Void> response = userService.delete(USER_ID);
-
-            assertFalse(response.isSuccess());
-            assertEquals("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema", response.getMessage());
+            assertConflict("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema", () -> userService.delete(USER_ID));
             verify(userRepository, never()).delete(any());
             verifyNoInteractions(profileRepository, userRoleRepository);
         }
@@ -238,7 +226,7 @@ class UserServiceTest {
         void inexistente() {
             when(userRepository.findById("x")).thenReturn(Optional.empty());
 
-            assertEquals("Usuario no encontrado", userService.delete("x").getMessage());
+            assertNotFound("Usuario no encontrado", () -> userService.delete("x"));
             verifyNoInteractions(clasificatorService);
         }
     }
@@ -254,7 +242,7 @@ class UserServiceTest {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile));
 
-            assertEquals("Perfil asociado correctamente", userService.addProfile(USER_ID, "pr-1").getMessage());
+            assertDoesNotThrow(() -> userService.addProfile(USER_ID, "pr-1"));
             assertSame(stored, profile.getUser());
             verify(profileRepository).save(profile);
         }
@@ -267,7 +255,7 @@ class UserServiceTest {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile));
 
-            assertEquals("Perfil desvinculado correctamente", userService.removeProfile(USER_ID, "pr-1").getMessage());
+            assertDoesNotThrow(() -> userService.removeProfile(USER_ID, "pr-1"));
             assertNull(profile.getUser());
         }
 
@@ -278,9 +266,9 @@ class UserServiceTest {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(sessionRepository.findById("s-1")).thenReturn(Optional.of(session));
 
-            assertEquals("Sesión asociada correctamente", userService.addSession(USER_ID, "s-1").getMessage());
+            assertDoesNotThrow(() -> userService.addSession(USER_ID, "s-1"));
             assertSame(stored, session.getUser());
-            assertEquals("Sesión desvinculada correctamente", userService.removeSession(USER_ID, "s-1").getMessage());
+            assertDoesNotThrow(() -> userService.removeSession(USER_ID, "s-1"));
             assertNull(session.getUser());
         }
 
@@ -291,10 +279,10 @@ class UserServiceTest {
             when(profileRepository.findById("pr-1")).thenReturn(Optional.empty());
             when(sessionRepository.findById("s-1")).thenReturn(Optional.empty());
 
-            assertEquals("Usuario o perfil no encontrado", userService.addProfile("x", "pr-1").getMessage());
-            assertEquals("Usuario o perfil no encontrado", userService.removeProfile("x", "pr-1").getMessage());
-            assertEquals("Usuario o sesión no encontrado", userService.addSession("x", "s-1").getMessage());
-            assertEquals("Usuario o sesión no encontrado", userService.removeSession("x", "s-1").getMessage());
+            assertNotFound("Usuario o perfil no encontrado", () -> userService.addProfile("x", "pr-1"));
+            assertNotFound("Usuario o perfil no encontrado", () -> userService.removeProfile("x", "pr-1"));
+            assertNotFound("Usuario o sesión no encontrado", () -> userService.addSession("x", "s-1"));
+            assertNotFound("Usuario o sesión no encontrado", () -> userService.removeSession("x", "s-1"));
         }
     }
 }

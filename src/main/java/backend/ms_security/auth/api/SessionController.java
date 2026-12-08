@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Los errores (no encontrado, conflicto) los lanza el servicio y los traduce GlobalExceptionHandler.
 @CrossOrigin
 @RestController
 @RequestMapping("/api/sessions")
@@ -22,35 +23,28 @@ public class SessionController {
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Session>>> find() {
-        return ResponseEntity.ok(this.theSessionService.find());
+        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.find(), "Sesiones obtenidas correctamente"));
     }
 
     @GetMapping("{id}")
     public ResponseEntity<ApiResponse<Session>> findById(@PathVariable String id) {
-        ApiResponse<Session> response = this.theSessionService.findById(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.findById(id), "Sesión encontrada"));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Session>> create(@RequestBody Session newSession) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.theSessionService.create(newSession));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(this.theSessionService.create(newSession), "Sesión creada correctamente"));
     }
 
     @PutMapping("{id}")
     public ResponseEntity<ApiResponse<Session>> update(@PathVariable String id, @RequestBody Session newSession) {
-        ApiResponse<Session> response = this.theSessionService.update(id, newSession);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.update(id, newSession), "Sesión actualizada correctamente"));
     }
 
     @DeleteMapping("{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id) {
-        ApiResponse<Void> response = this.theSessionService.delete(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        this.theSessionService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Sesión eliminada correctamente"));
     }
 }

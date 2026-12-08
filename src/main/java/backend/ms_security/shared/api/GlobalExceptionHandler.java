@@ -1,0 +1,29 @@
+package backend.ms_security.shared.api;
+
+import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.shared.domain.exception.NotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Traduce las excepciones de dominio a HTTP, con el mismo cuerpo ApiResponse de siempre
+ * ({success:false, message, timestamp}).
+ * No maneja Exception en general: los errores inesperados siguen con la respuesta 500 por defecto
+ * de Spring (decisión pendiente con el front: D-10 del plan).
+ * No aplica a SecurityInterceptor, que responde antes de llegar al controlador.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> notFound(NotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(e.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiResponse<Void>> conflict(ConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(e.getMessage()));
+    }
+}

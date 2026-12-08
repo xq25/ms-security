@@ -3,6 +3,7 @@ package backend.ms_security.user.api;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
+import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,8 @@ class ProfileControllerTest {
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
         when(profileRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProfileController(new ProfileService(profileRepository))).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProfileController(new ProfileService(profileRepository)))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     @Test

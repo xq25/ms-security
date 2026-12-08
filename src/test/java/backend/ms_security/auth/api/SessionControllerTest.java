@@ -3,6 +3,7 @@ package backend.ms_security.auth.api;
 import backend.ms_security.auth.application.SessionService;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,8 @@ class SessionControllerTest {
     void setUp() {
         sessionRepository = mock(SessionRepository.class);
         when(sessionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        mockMvc = MockMvcBuilders.standaloneSetup(new SessionController(new SessionService(sessionRepository))).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new SessionController(new SessionService(sessionRepository)))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     @Test

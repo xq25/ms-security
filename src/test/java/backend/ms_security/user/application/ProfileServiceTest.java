@@ -1,6 +1,5 @@
 package backend.ms_security.user.application;
 
-import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
@@ -14,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -38,10 +38,9 @@ class ProfileServiceTest {
     void find() {
         when(profileRepository.findAll()).thenReturn(List.of(profile()));
 
-        ApiResponse<List<Profile>> response = profileService.find();
+        List<Profile> response = profileService.find();
 
-        assertEquals(1, response.getData().size());
-        assertEquals("Perfiles obtenidos correctamente", response.getMessage());
+        assertEquals(1, response.size());
     }
 
     @Test
@@ -50,8 +49,8 @@ class ProfileServiceTest {
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile()));
         when(profileRepository.findProfileByUserID("u-1")).thenReturn(profile());
 
-        assertEquals("Perfil encontrado", profileService.findById("pr-1").getMessage());
-        assertEquals("u-1", profileService.findProfileByUser("u-1").getData().getUser().getId());
+        assertDoesNotThrow(() -> profileService.findById("pr-1"));
+        assertEquals("u-1", profileService.findProfileByUser("u-1").getUser().getId());
     }
 
     @Test
@@ -60,10 +59,10 @@ class ProfileServiceTest {
         when(profileRepository.findById("x")).thenReturn(Optional.empty());
         when(profileRepository.findProfileByUserID("x")).thenReturn(null);
 
-        assertEquals("Perfil no encontrado", profileService.findById("x").getMessage());
-        assertEquals("Perfil no encontrado para ese usuario", profileService.findProfileByUser("x").getMessage());
-        assertEquals("Perfil no encontrado", profileService.update("x", new Profile()).getMessage());
-        assertEquals("Perfil no encontrado", profileService.delete("x").getMessage());
+        assertNotFound("Perfil no encontrado", () -> profileService.findById("x"));
+        assertNotFound("Perfil no encontrado para ese usuario", () -> profileService.findProfileByUser("x"));
+        assertNotFound("Perfil no encontrado", () -> profileService.update("x", new Profile()));
+        assertNotFound("Perfil no encontrado", () -> profileService.delete("x"));
     }
 
     @Test
@@ -72,10 +71,9 @@ class ProfileServiceTest {
         Profile body = profile();
         when(profileRepository.save(body)).thenReturn(body);
 
-        ApiResponse<Profile> response = profileService.create(body);
+        Profile response = profileService.create(body);
 
-        assertEquals("u-1", response.getData().getUser().getId());
-        assertEquals("Perfil creado correctamente", response.getMessage());
+        assertEquals("u-1", response.getUser().getId());
     }
 
     @Test
@@ -86,11 +84,11 @@ class ProfileServiceTest {
         Profile body = new Profile(null, "3110000000", "http://x/photos/b.png");
         body.setUser(new User("otro", "Luis", "luis@test.local", "hash"));
 
-        ApiResponse<Profile> response = profileService.update("pr-1", body);
+        Profile response = profileService.update("pr-1", body);
 
-        assertEquals("3110000000", response.getData().getPhone());
-        assertEquals("http://x/photos/b.png", response.getData().getPhoto());
-        assertEquals("u-1", response.getData().getUser().getId());
+        assertEquals("3110000000", response.getPhone());
+        assertEquals("http://x/photos/b.png", response.getPhoto());
+        assertEquals("u-1", response.getUser().getId());
         verify(profileRepository).save(actual);
     }
 
@@ -100,7 +98,7 @@ class ProfileServiceTest {
         Profile actual = profile();
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
 
-        assertEquals("Perfil eliminado correctamente", profileService.delete("pr-1").getMessage());
+        assertDoesNotThrow(() -> profileService.delete("pr-1"));
         verify(profileRepository).delete(actual);
         verify(profileRepository, never()).save(any());
     }

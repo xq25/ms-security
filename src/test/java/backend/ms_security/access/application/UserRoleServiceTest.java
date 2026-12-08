@@ -4,7 +4,6 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.infrastructure.persistence.RoleRepository;
 import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
-import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -45,10 +45,10 @@ class UserRoleServiceTest {
         when(userRoleRepository.getRolesByUser("u-1")).thenReturn(List.of(new UserRole(user, role)));
         when(userRoleRepository.getUsersByRole("r-1")).thenReturn(List.of(new UserRole(user, role)));
 
-        assertEquals(1, userRoleService.getRolesByUser("u-1").getData().size());
-        assertEquals("Usuario no encontrado", userRoleService.getRolesByUser("x").getMessage());
-        assertEquals(1, userRoleService.getUsersByRole("r-1").getData().size());
-        assertEquals("Rol no encontrado", userRoleService.getUsersByRole("y").getMessage());
+        assertEquals(1, userRoleService.getRolesByUser("u-1").size());
+        assertNotFound("Usuario no encontrado", () -> userRoleService.getRolesByUser("x"));
+        assertEquals(1, userRoleService.getUsersByRole("r-1").size());
+        assertNotFound("Rol no encontrado", () -> userRoleService.getUsersByRole("y"));
     }
 
     @Test
@@ -59,11 +59,10 @@ class UserRoleServiceTest {
         when(userRoleRepository.getByUserIdAndRoleId("u-1", "r-1")).thenReturn(null);
         when(userRoleRepository.save(any(UserRole.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ApiResponse<UserRole> response = userRoleService.addUserRole("u-1", "r-1");
+        UserRole response = userRoleService.addUserRole("u-1", "r-1");
 
-        assertEquals("Rol asignado al usuario correctamente", response.getMessage());
-        assertSame(user, response.getData().getUser());
-        assertSame(role, response.getData().getRole());
+        assertSame(user, response.getUser());
+        assertSame(role, response.getRole());
     }
 
     @Test
@@ -75,9 +74,9 @@ class UserRoleServiceTest {
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
         when(userRoleRepository.getByUserIdAndRoleId("u-1", "r-1")).thenReturn(new UserRole(user, role));
 
-        assertEquals("Usuario no encontrado con ID: x", userRoleService.addUserRole("x", "r-1").getMessage());
-        assertEquals("Rol no encontrado con ID: y", userRoleService.addUserRole("u-1", "y").getMessage());
-        assertEquals("El usuario ya tiene asignado este rol", userRoleService.addUserRole("u-1", "r-1").getMessage());
+        assertNotFound("Usuario no encontrado con ID: x", () -> userRoleService.addUserRole("x", "r-1"));
+        assertNotFound("Rol no encontrado con ID: y", () -> userRoleService.addUserRole("u-1", "y"));
+        assertNotFound("El usuario ya tiene asignado este rol", () -> userRoleService.addUserRole("u-1", "r-1"));
         verify(userRoleRepository, never()).save(any());
     }
 
@@ -88,8 +87,8 @@ class UserRoleServiceTest {
         when(userRoleRepository.findById("ur-1")).thenReturn(Optional.of(ur));
         when(userRoleRepository.findById("x")).thenReturn(Optional.empty());
 
-        assertEquals("Rol removido del usuario correctamente", userRoleService.removeUserRole("ur-1").getMessage());
+        assertDoesNotThrow(() -> userRoleService.removeUserRole("ur-1"));
         verify(userRoleRepository).delete(ur);
-        assertEquals("Relación usuario-rol no encontrada", userRoleService.removeUserRole("x").getMessage());
+        assertNotFound("Relación usuario-rol no encontrada", () -> userRoleService.removeUserRole("x"));
     }
 }

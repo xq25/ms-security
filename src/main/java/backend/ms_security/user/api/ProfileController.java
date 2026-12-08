@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+// Los errores (no encontrado, conflicto) los lanza el servicio y los traduce GlobalExceptionHandler.
 @CrossOrigin
 @RestController
 @RequestMapping("/api/profiles")
@@ -22,43 +23,33 @@ public class ProfileController {
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Profile>>> find() {
-        return ResponseEntity.ok(this.theProfileService.find());
+        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.find(), "Perfiles obtenidos correctamente"));
     }
 
     @GetMapping("{id}")
     public ResponseEntity<ApiResponse<Profile>> findById(@PathVariable String id) {
-        ApiResponse<Profile> response = this.theProfileService.findById(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.findById(id), "Perfil encontrado"));
     }
 
     @GetMapping("user/{user_id}")
-    public ResponseEntity<ApiResponse<Profile>> findByUserID(@PathVariable String user_id) {
-        ApiResponse<Profile> response = this.theProfileService.findProfileByUser(user_id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    public ResponseEntity<ApiResponse<Profile>> findProfileByUser(@PathVariable String user_id) {
+        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.findProfileByUser(user_id), "Perfil encontrado"));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Profile>> create(@RequestBody Profile newProfile) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(this.theProfileService.create(newProfile));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(this.theProfileService.create(newProfile), "Perfil creado correctamente"));
     }
 
     @PutMapping("{id}")
     public ResponseEntity<ApiResponse<Profile>> update(@PathVariable String id, @RequestBody Profile newProfile) {
-        ApiResponse<Profile> response = this.theProfileService.update(id, newProfile);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.update(id, newProfile), "Perfil actualizado correctamente"));
     }
 
     @DeleteMapping("{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id) {
-        ApiResponse<Void> response = this.theProfileService.delete(id);
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        this.theProfileService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Perfil eliminado correctamente"));
     }
 }

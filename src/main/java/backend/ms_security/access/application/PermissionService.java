@@ -4,7 +4,8 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -21,38 +22,37 @@ public class PermissionService {
         this.theRolePermissionRepository = theRolePermissionRepository;
     }
 
-    public ApiResponse<List<Permission>> find() {
-        return ApiResponse.success(this.thePermissionRepository.findAll(), "Permisos obtenidos correctamente");
+    public List<Permission> find() {
+        return this.thePermissionRepository.findAll();
     }
 
-    public ApiResponse<Permission> findById(String id) {
+    public Permission findById(String id) {
         Permission p = this.thePermissionRepository.findById(id).orElse(null);
-        if (p == null) return ApiResponse.error("Permiso no encontrado");
-        return ApiResponse.success(p, "Permiso encontrado");
+        if (p == null) throw new NotFoundException("Permiso no encontrado");
+        return p;
     }
 
-    public ApiResponse<Permission> create(Permission newPermission) {
+    public Permission create(Permission newPermission) {
         Permission existing = this.thePermissionRepository.getPermission(newPermission.getUrl(), newPermission.getMethodValue());
-        if (existing != null) return ApiResponse.error("El permiso con esas características ya existe");
-        return ApiResponse.success(this.thePermissionRepository.save(newPermission), "Permiso creado correctamente");
+        if (existing != null) throw new ConflictException("El permiso con esas características ya existe");
+        return this.thePermissionRepository.save(newPermission);
     }
 
-    public ApiResponse<Permission> update(String id, Permission newPermission) {
+    public Permission update(String id, Permission newPermission) {
         Permission actual = this.thePermissionRepository.findById(id).orElse(null);
-        if (actual == null) return ApiResponse.error("Permiso no encontrado");
+        if (actual == null) throw new NotFoundException("Permiso no encontrado");
         actual.setUrl(newPermission.getUrl());
         actual.setMethod(newPermission.getMethod());
         actual.setModel(newPermission.getModel());
         this.thePermissionRepository.save(actual);
-        return ApiResponse.success(actual, "Permiso actualizado correctamente");
+        return actual;
     }
 
-    public ApiResponse<Void> delete(String id) {
+    public void delete(String id) {
         Permission thePermission = this.thePermissionRepository.findById(id).orElse(null);
-        if (thePermission == null) return ApiResponse.error("Permiso no encontrado");
+        if (thePermission == null) throw new NotFoundException("Permiso no encontrado");
         List<RolePermission> roles = this.theRolePermissionRepository.getRolesByPermission(thePermission.getId());
         if (roles != null && !roles.isEmpty()) this.theRolePermissionRepository.deleteAll(roles);
         this.thePermissionRepository.delete(thePermission);
-        return ApiResponse.success("Permiso eliminado correctamente");
     }
 }

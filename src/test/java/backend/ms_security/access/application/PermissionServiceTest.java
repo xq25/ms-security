@@ -5,7 +5,6 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.shared.api.ApiResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +16,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
+import static backend.ms_security.support.DomainAssertions.assertConflict;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -55,11 +56,11 @@ class PermissionServiceTest {
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(p));
         when(permissionRepository.findById("x")).thenReturn(Optional.empty());
 
-        assertEquals("Permisos obtenidos correctamente", permissionService.find().getMessage());
-        assertSame(p, permissionService.findById("p-1").getData());
-        assertEquals("Permiso no encontrado", permissionService.findById("x").getMessage());
-        assertEquals("Permiso no encontrado", permissionService.update("x", p).getMessage());
-        assertEquals("Permiso no encontrado", permissionService.delete("x").getMessage());
+        assertDoesNotThrow(() -> permissionService.find());
+        assertSame(p, permissionService.findById("p-1"));
+        assertNotFound("Permiso no encontrado", () -> permissionService.findById("x"));
+        assertNotFound("Permiso no encontrado", () -> permissionService.update("x", p));
+        assertNotFound("Permiso no encontrado", () -> permissionService.delete("x"));
     }
 
     @Test
@@ -68,10 +69,7 @@ class PermissionServiceTest {
         Permission p = permission(null, "/api/users", "GET");
         when(permissionRepository.getPermission("/api/users", "GET")).thenReturn(permission("p-1", "/api/users", "GET"));
 
-        ApiResponse<Permission> response = permissionService.create(p);
-
-        assertFalse(response.isSuccess());
-        assertEquals("El permiso con esas características ya existe", response.getMessage());
+        assertConflict("El permiso con esas características ya existe", () -> permissionService.create(p));
         verify(permissionRepository, never()).save(any());
     }
 
@@ -82,10 +80,9 @@ class PermissionServiceTest {
         when(permissionRepository.getPermission("/api/users/?", "PUT")).thenReturn(null);
         when(permissionRepository.save(p)).thenReturn(p);
 
-        ApiResponse<Permission> response = permissionService.create(p);
+        Permission response = permissionService.create(p);
 
-        assertEquals("/api/users/?", response.getData().getUrl());
-        assertEquals("Permiso creado correctamente", response.getMessage());
+        assertEquals("/api/users/?", response.getUrl());
     }
 
     @Test
@@ -110,7 +107,7 @@ class PermissionServiceTest {
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(actual));
         when(rolePermissionRepository.getRolesByPermission("p-1")).thenReturn(roles);
 
-        assertEquals("Permiso eliminado correctamente", permissionService.delete("p-1").getMessage());
+        assertDoesNotThrow(() -> permissionService.delete("p-1"));
         verify(rolePermissionRepository).deleteAll(roles);
         verify(permissionRepository).delete(actual);
     }

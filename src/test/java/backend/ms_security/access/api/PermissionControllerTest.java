@@ -4,6 +4,7 @@ import backend.ms_security.access.application.PermissionService;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
+import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,8 @@ class PermissionControllerTest {
         permissionRepository = mock(PermissionRepository.class);
         when(permissionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         PermissionService service = new PermissionService(permissionRepository, mock(RolePermissionRepository.class));
-        mockMvc = MockMvcBuilders.standaloneSetup(new PermissionController(service)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new PermissionController(service))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
         permission = new Permission();
         permission.setId("p-1");
         permission.setUrl("/api/roles");

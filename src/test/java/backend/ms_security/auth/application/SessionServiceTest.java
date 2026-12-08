@@ -2,7 +2,6 @@ package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
-import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,6 +14,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -38,10 +38,10 @@ class SessionServiceTest {
         when(sessionRepository.findAll()).thenReturn(List.of(session()));
         when(sessionRepository.findById("s-1")).thenReturn(Optional.of(session()));
 
-        Session listed = sessionService.find().getData().get(0);
+        Session listed = sessionService.find().get(0);
         assertEquals("jwt", listed.getToken());
         assertEquals("001234", listed.getCode2FA());
-        assertEquals("Sesión encontrada", sessionService.findById("s-1").getMessage());
+        assertDoesNotThrow(() -> sessionService.findById("s-1"));
     }
 
     @Test
@@ -49,9 +49,9 @@ class SessionServiceTest {
     void noEncontrada() {
         when(sessionRepository.findById("x")).thenReturn(Optional.empty());
 
-        assertEquals("Sesión no encontrada", sessionService.findById("x").getMessage());
-        assertEquals("Sesión no encontrada", sessionService.update("x", new Session()).getMessage());
-        assertEquals("Sesión no encontrada", sessionService.delete("x").getMessage());
+        assertNotFound("Sesión no encontrada", () -> sessionService.findById("x"));
+        assertNotFound("Sesión no encontrada", () -> sessionService.update("x", new Session()));
+        assertNotFound("Sesión no encontrada", () -> sessionService.delete("x"));
         assertFalse(sessionService.invalidateSession("x"));
     }
 
@@ -61,10 +61,9 @@ class SessionServiceTest {
         Session nueva = session();
         when(sessionRepository.save(nueva)).thenReturn(nueva);
 
-        ApiResponse<Session> response = sessionService.create(nueva);
+        Session response = sessionService.create(nueva);
 
-        assertSame(nueva, response.getData());
-        assertEquals("Sesión creada correctamente", response.getMessage());
+        assertSame(nueva, response);
     }
 
     @Test
@@ -91,7 +90,7 @@ class SessionServiceTest {
         Session actual = session();
         when(sessionRepository.findById("s-1")).thenReturn(Optional.of(actual));
 
-        assertEquals("Sesión eliminada correctamente", sessionService.delete("s-1").getMessage());
+        assertDoesNotThrow(() -> sessionService.delete("s-1"));
         verify(sessionRepository).delete(actual);
     }
 

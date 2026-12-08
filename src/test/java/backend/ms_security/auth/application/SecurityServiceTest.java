@@ -14,6 +14,7 @@ import backend.ms_security.auth.infrastructure.firebase.FirebaseAuthService;
 import backend.ms_security.auth.infrastructure.jwt.JwtService;
 import backend.ms_security.auth.infrastructure.notification.NotificationService;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
@@ -87,9 +88,9 @@ class SecurityServiceTest {
     private Session stubNewSession(User user) {
         when(jwtService.generateToken(user)).thenReturn(TOKEN);
         when(jwtService.getExpirationFromToken(TOKEN)).thenReturn(EXPIRY);
-        when(sessionService.create(any(Session.class))).thenReturn(ApiResponse.success(sessionWithId("s-1"), ""));
+        when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
         Session reloaded = new Session("s-1", TOKEN, EXPIRY, "NOT-FOUND", user);
-        when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(reloaded, ""));
+        when(sessionService.findById("s-1")).thenReturn(reloaded);
         return reloaded;
     }
 
@@ -111,12 +112,12 @@ class SecurityServiceTest {
         }
 
         private void stubSuccessfulRegister(String roleId, Role role) {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(roleService.findById(roleId)).thenReturn(ApiResponse.success(role, ""));
-            when(userService.create(newUser)).thenReturn(ApiResponse.success(storedUser, ""));
-            when(userRoleService.addUserRole(USER_ID, roleId)).thenReturn(ApiResponse.success(new UserRole(storedUser, role), ""));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
+            when(roleService.findById(roleId)).thenReturn(role);
+            when(userService.create(newUser)).thenReturn(storedUser);
+            when(userRoleService.addUserRole(USER_ID, roleId)).thenReturn(new UserRole(storedUser, role));
             Profile profile = new Profile("pr-1", null, null);
-            when(profileService.create(any(Profile.class))).thenReturn(ApiResponse.success(profile, ""));
+            when(profileService.create(any(Profile.class))).thenReturn(profile);
             stubNewSession(storedUser);
         }
 
@@ -163,8 +164,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el rol de la configuración no existe responde error y no crea el usuario")
         void rolInexistente() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(roleService.findById("r-patient")).thenReturn(ApiResponse.error("Rol no encontrado"));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
+            when(roleService.findById("r-patient")).thenThrow(new NotFoundException("Rol no encontrado"));
 
             ApiResponse<Session> response = securityService.register(newUser);
 
@@ -176,8 +177,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el correo ya existe responde error y no crea nada")
         void correoRepetido() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
-            when(roleService.findById("r-patient")).thenReturn(ApiResponse.success(new Role("r-patient", "Patient", ""), ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
+            when(roleService.findById("r-patient")).thenReturn(new Role("r-patient", "Patient", ""));
 
             ApiResponse<Session> response = securityService.register(newUser);
 
@@ -190,10 +191,10 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si no se puede asignar el rol responde error, pero el usuario queda creado")
         void falloAlAsignarRol() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(roleService.findById("r-patient")).thenReturn(ApiResponse.success(new Role("r-patient", "Patient", ""), ""));
-            when(userService.create(newUser)).thenReturn(ApiResponse.success(storedUser, ""));
-            when(userRoleService.addUserRole(USER_ID, "r-patient")).thenReturn(ApiResponse.error("El usuario ya tiene asignado este rol"));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
+            when(roleService.findById("r-patient")).thenReturn(new Role("r-patient", "Patient", ""));
+            when(userService.create(newUser)).thenReturn(storedUser);
+            when(userRoleService.addUserRole(USER_ID, "r-patient")).thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
 
             ApiResponse<Session> response = securityService.register(newUser);
 
@@ -234,15 +235,15 @@ class SecurityServiceTest {
             when(jwtService.generateToken(storedUser)).thenReturn(TOKEN);
             when(jwtService.getExpirationFromToken(TOKEN)).thenReturn(EXPIRY);
             when(jwtService.generateCode2FA()).thenReturn("001234");
-            when(sessionService.create(any(Session.class))).thenReturn(ApiResponse.success(sessionWithId("s-1"), ""));
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(new Session("s-1", TOKEN, EXPIRY, "001234", storedUser), ""));
+            when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
+            when(sessionService.findById("s-1")).thenReturn(new Session("s-1", TOKEN, EXPIRY, "001234", storedUser));
         }
 
         @Test
         @DisplayName("con credenciales correctas crea una sesión inactiva con código 2FA, lo envía por correo y responde solo el id")
         void credencialesCorrectas() {
             when(captchaService.validate("captcha")).thenReturn(true);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             stubLoginSession();
 
             Session result = securityService.login(new User(EMAIL, "Clave123"), "captcha");
@@ -273,7 +274,7 @@ class SecurityServiceTest {
         @DisplayName("con contraseña incorrecta devuelve null y no crea sesión")
         void contrasenaIncorrecta() {
             when(captchaService.validate("captcha")).thenReturn(true);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
 
             assertNull(securityService.login(new User(EMAIL, "otra"), "captcha"));
             verifyNoInteractions(sessionService, notificationService);
@@ -283,7 +284,7 @@ class SecurityServiceTest {
         @DisplayName("si el correo no existe devuelve null")
         void usuarioInexistente() {
             when(captchaService.validate("captcha")).thenReturn(true);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             assertNull(securityService.login(new User(EMAIL, "Clave123"), "captcha"));
             verifyNoInteractions(sessionService, notificationService);
@@ -295,7 +296,7 @@ class SecurityServiceTest {
             User oauthUser = new User(USER_ID, "Ana", EMAIL, encryptionService.convertSHA256("OAUTH_USER"));
             storedUser = oauthUser;
             when(captchaService.validate("captcha")).thenReturn(true);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(oauthUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(oauthUser);
             stubLoginSession();
 
             Session result = securityService.login(new User(EMAIL, "OAUTH_USER"), "captcha");
@@ -330,7 +331,7 @@ class SecurityServiceTest {
         void usuarioExistente() {
             FirebaseToken token = firebaseToken();
             when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             Session reloaded = stubNewSession(storedUser);
 
             Session result = securityService.loginOAuthGithub("id-token");
@@ -346,9 +347,9 @@ class SecurityServiceTest {
         void usuarioNuevo() {
             FirebaseToken token = firebaseToken();
             when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(userService.create(any(User.class))).thenReturn(ApiResponse.success(storedUser, ""));
-            when(profileService.create(any(Profile.class))).thenReturn(ApiResponse.success(new Profile("pr-1", null, null), ""));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
+            when(userService.create(any(User.class))).thenReturn(storedUser);
+            when(profileService.create(any(Profile.class))).thenReturn(new Profile("pr-1", null, null));
             stubNewSession(storedUser);
 
             securityService.loginOAuthMicrosoft("id-token");
@@ -368,9 +369,9 @@ class SecurityServiceTest {
             when(token.getEmail()).thenReturn(EMAIL);
             when(token.getName()).thenReturn(null);
             when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
-            when(userService.create(any(User.class))).thenReturn(ApiResponse.success(storedUser, ""));
-            when(profileService.create(any(Profile.class))).thenReturn(ApiResponse.success(new Profile("pr-1", null, null), ""));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
+            when(userService.create(any(User.class))).thenReturn(storedUser);
+            when(profileService.create(any(Profile.class))).thenReturn(new Profile("pr-1", null, null));
             stubNewSession(storedUser);
 
             securityService.loginOAuthGoogle("id-token");
@@ -388,7 +389,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el correo existe envía un enlace con un token temporal de rest.expiration ms")
         void correoExistente() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             when(jwtService.generateTemporalToken(storedUser, 300_000L)).thenReturn("reset-token");
 
             securityService.resetPassword(EMAIL);
@@ -399,7 +400,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("BUG CONOCIDO B-2: el enlace apunta siempre a http://localhost:4200")
         void enlaceFijoALocalhost() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.success(storedUser, ""));
+            when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             when(jwtService.generateTemporalToken(storedUser, 300_000L)).thenReturn("reset-token");
 
             securityService.resetPassword(EMAIL);
@@ -410,7 +411,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el correo no existe no envía nada")
         void correoInexistente() {
-            when(userService.findByEmail(EMAIL)).thenReturn(ApiResponse.error("Usuario no encontrado"));
+            when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             securityService.resetPassword(EMAIL);
 
@@ -428,9 +429,9 @@ class SecurityServiceTest {
             when(jwtService.getUserFromToken("reset-token")).thenReturn(storedUser);
             when(jwtService.getExpirationFromToken("reset-token")).thenReturn(EXPIRY);
             when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(false);
-            when(sessionService.create(any(Session.class))).thenReturn(ApiResponse.success(sessionWithId("s-1"), ""));
+            when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
             Session reloaded = new Session("s-1", "reset-token", EXPIRY, "NOT-FOUND", storedUser);
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(reloaded, ""));
+            when(sessionService.findById("s-1")).thenReturn(reloaded);
 
             Session result = securityService.getTemporalSession("reset-token");
 
@@ -477,8 +478,8 @@ class SecurityServiceTest {
         @DisplayName("con el código correcto activa la sesión y la devuelve")
         void codigoCorrecto() {
             Session pending = pendingSession(EXPIRY);
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(pending, ""));
-            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> ApiResponse.success(inv.getArgument(1), ""));
+            when(sessionService.findById("s-1")).thenReturn(pending);
+            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> inv.getArgument(1));
 
             Session result = securityService.validatecode2FA("001234", "s-1");
 
@@ -489,7 +490,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("con código incorrecto devuelve null y no actualiza")
         void codigoIncorrecto() {
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(pendingSession(EXPIRY), ""));
+            when(sessionService.findById("s-1")).thenReturn(pendingSession(EXPIRY));
 
             assertNull(securityService.validatecode2FA("999999", "s-1"));
             verify(sessionService, never()).update(anyString(), any());
@@ -498,7 +499,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si la sesión no existe devuelve null")
         void sesionInexistente() {
-            when(sessionService.findById("s-x")).thenReturn(ApiResponse.error("Sesión no encontrada"));
+            when(sessionService.findById("s-x")).thenThrow(new NotFoundException("Sesión no encontrada"));
 
             assertNull(securityService.validatecode2FA("001234", "s-x"));
         }
@@ -507,8 +508,8 @@ class SecurityServiceTest {
         @DisplayName("BUG CONOCIDO S-4: no comprueba vencimiento: acepta el código de una sesión vencida")
         void aceptaSesionVencida() {
             Session expired = pendingSession(new Date(System.currentTimeMillis() - 3_600_000));
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(expired, ""));
-            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> ApiResponse.success(inv.getArgument(1), ""));
+            when(sessionService.findById("s-1")).thenReturn(expired);
+            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> inv.getArgument(1));
 
             assertNotNull(securityService.validatecode2FA("001234", "s-1"));
         }
@@ -517,8 +518,8 @@ class SecurityServiceTest {
         @DisplayName("BUG CONOCIDO S-4: no limita intentos: después de varios fallos el código correcto sigue sirviendo")
         void sinLimiteDeIntentos() {
             Session pending = pendingSession(EXPIRY);
-            when(sessionService.findById("s-1")).thenReturn(ApiResponse.success(pending, ""));
-            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> ApiResponse.success(inv.getArgument(1), ""));
+            when(sessionService.findById("s-1")).thenReturn(pending);
+            when(sessionService.update(eq("s-1"), any(Session.class))).thenAnswer(inv -> inv.getArgument(1));
 
             for (int i = 0; i < 20; i++) {
                 assertNull(securityService.validatecode2FA(String.format("%06d", 5000 + i), "s-1"));

@@ -10,6 +10,7 @@ import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,8 @@ class UserControllerTest {
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         UserService service = new UserService(userRepository, profileRepository, sessionRepository,
                 mock(UserRoleRepository.class), new EncryptionService(), clasificatorService);
-        mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     @Test

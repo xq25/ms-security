@@ -10,7 +10,6 @@ import backend.ms_security.access.application.ValidationResult;
 import backend.ms_security.access.application.ValidatorsService;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
-import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.captcha.CaptchaService;
 import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
@@ -18,11 +17,14 @@ import backend.ms_security.auth.infrastructure.firebase.FirebaseAuthService;
 import backend.ms_security.auth.infrastructure.jwt.JwtService;
 import backend.ms_security.auth.infrastructure.notification.NotificationService;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.domain.exception.DomainException;
+import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import java.util.Date;
+import java.util.function.Supplier;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -93,10 +95,10 @@ public class SecurityService {
     // Register With DefaultRole: el rol lo decide el servidor, nunca el cliente (ADR-014, S-1).
     public ApiResponse<Session> register(User newUser) {
         String defaultRoleId = DEFAULT_PATIENT_ROLE_ID;
-        User theActualUser = this.theUserService.findByEmail(newUser.getEmail()).getData();
+        User theActualUser = orNull(() -> this.theUserService.findByEmail(newUser.getEmail()));
 
         // Validamos que el rol por defecto sea válido
-        Role role = this.theRoleService.findById(defaultRoleId).getData();
+        Role role = orNull(() -> this.theRoleService.findById(defaultRoleId));
         if (role == null) {
             return ApiResponse.error("No se encontró el rol por defecto con ID: " + defaultRoleId);
         }
@@ -104,25 +106,27 @@ public class SecurityService {
         // Usuario no existente en el sistema
         if (theActualUser == null) {
             // Creamos el nuevo usuario en nuestro sistema.
-            theActualUser = this.theUserService.create(newUser).getData();
+            theActualUser = this.theUserService.create(newUser);
 
             // Asiganamos el rol por defecto a este nuevo usuario
-            ApiResponse<UserRole> roleAssigned = this.theUserRoleService.addUserRole(theActualUser.getId(), defaultRoleId);
-            if (!roleAssigned.isSuccess()) {
-                return ApiResponse.error("Usuario registrado pero no se pudo asignar el rol por defecto: " + roleAssigned.getMessage());
+            try {
+                this.theUserRoleService.addUserRole(theActualUser.getId(), defaultRoleId);
+            } catch (DomainException e) {
+                return ApiResponse.error("Usuario registrado pero no se pudo asignar el rol por defecto: " + e.getMessage());
             }
 
             // Creamos y asignamos un perfil por defecto al usuario
-            Profile newProfile = this.theProfileService.create(new Profile()).getData();
-            this.theUserService.addProfile(theActualUser.getId(), newProfile.getId());
+            Profile newProfile = this.theProfileService.create(new Profile());
+            final String newUserId = theActualUser.getId();
+            ignoreNotFound(() -> this.theUserService.addProfile(newUserId, newProfile.getId()));
 
             // Construimos la Session del usuario nuevo
             String token    = theJwtService.generateToken(theActualUser);
             Date expiryDate = theJwtService.getExpirationFromToken(token);
 
-            Session emptySession = theSessionService.create(new Session(token, expiryDate)).getData();
-            theUserService.addSession(theActualUser.getId(), emptySession.getId());
-            Session theActualSession = theSessionService.findById(emptySession.getId()).getData();
+            Session emptySession = theSessionService.create(new Session(token, expiryDate));
+            ignoreNotFound(() -> theUserService.addSession(newUserId, emptySession.getId()));
+            Session theActualSession = orNull(() -> theSessionService.findById(emptySession.getId()));
 
             // Enviamos el mensaje de bienvenida a el aplicativo
             String body = "Hola " + newUser.getName() + ",\n\n"
@@ -153,7 +157,7 @@ public class SecurityService {
             return null;
         }
 
-        User theActualUser = this.theUserService.findByEmail(theNewUser.getEmail()).getData();
+        User theActualUser = orNull(() -> this.theUserService.findByEmail(theNewUser.getEmail()));
         if (theActualUser != null &&
                 theActualUser.getPassword().equals(theEncryptionService.convertSHA256(theNewUser.getPassword()))) {
 
@@ -161,10 +165,10 @@ public class SecurityService {
             expiryDate = theJwtService.getExpirationFromToken(token);
             code2FA = theJwtService.generateCode2FA();
 
-            Session emptySession = theSessionService.create(new Session(token, expiryDate, code2FA)).getData();
+            Session emptySession = theSessionService.create(new Session(token, expiryDate, code2FA));
 
-            theUserService.addSession(theActualUser.getId(), emptySession.getId());
-            actualSession = theSessionService.findById(emptySession.getId()).getData();
+            ignoreNotFound(() -> theUserService.addSession(theActualUser.getId(), emptySession.getId()));
+            actualSession = orNull(() -> theSessionService.findById(emptySession.getId()));
 
             session2FA = new Session(actualSession.getId());
 
@@ -187,26 +191,28 @@ public class SecurityService {
         String email = firebaseToken.getEmail();
         String name  = firebaseToken.getName();
 
-        User theActualUser = theUserService.findByEmail(email).getData();
+        User theActualUser = orNull(() -> theUserService.findByEmail(email));
 
         if (theActualUser == null) {
             User newUser = new User();
             newUser.setEmail(email);
             newUser.setName(name != null ? name : email);
             newUser.setPassword("OAUTH_USER");
-            theActualUser = theUserService.create(newUser).getData();
+            theActualUser = theUserService.create(newUser);
 
-            Profile newProfile = this.theProfileService.create(new Profile()).getData();
-            this.theUserService.addProfile(theActualUser.getId(), newProfile.getId());
+            Profile newProfile = this.theProfileService.create(new Profile());
+            final String newUserId = theActualUser.getId();
+            ignoreNotFound(() -> this.theUserService.addProfile(newUserId, newProfile.getId()));
         }
 
         String token    = theJwtService.generateToken(theActualUser);
         Date expiryDate = theJwtService.getExpirationFromToken(token);
 
-        Session emptySession = theSessionService.create(new Session(token, expiryDate)).getData();
-        theUserService.addSession(theActualUser.getId(), emptySession.getId());
+        Session emptySession = theSessionService.create(new Session(token, expiryDate));
+        final String userId = theActualUser.getId();
+        ignoreNotFound(() -> theUserService.addSession(userId, emptySession.getId()));
 
-        return theSessionService.findById(emptySession.getId()).getData();
+        return orNull(() -> theSessionService.findById(emptySession.getId()));
     }
 
     public Session loginOAuthGoogle(String idToken) {
@@ -222,7 +228,7 @@ public class SecurityService {
     }
 
     public void resetPassword(String email) {
-        User theUser = this.theUserService.findByEmail(email).getData();
+        User theUser = orNull(() -> this.theUserService.findByEmail(email));
 
         if (theUser != null) {
             String resetToken = theJwtService.generateTemporalToken(theUser, RESET_TOKEN_EXPIRATION);
@@ -251,18 +257,18 @@ public class SecurityService {
             return null;
         }
 
-        Session emptySession = theSessionService.create(new Session(token, expiryDate)).getData();
-        theUserService.addSession(theTemporalUser.getId(), emptySession.getId());
+        Session emptySession = theSessionService.create(new Session(token, expiryDate));
+        ignoreNotFound(() -> theUserService.addSession(theTemporalUser.getId(), emptySession.getId()));
 
-        return theSessionService.findById(emptySession.getId()).getData();
+        return orNull(() -> theSessionService.findById(emptySession.getId()));
     }
 
     public Session validatecode2FA(String code2FA, String sessionId) {
-        Session theSession = this.theSessionService.findById(sessionId).getData();
+        Session theSession = orNull(() -> this.theSessionService.findById(sessionId));
 
         if (theSession != null && theSession.getCode2FA() != null && theSession.getCode2FA().equals(code2FA)) {
             theSession.setActive(true);
-            return this.theSessionService.update(sessionId, theSession).getData();
+            return orNull(() -> this.theSessionService.update(sessionId, theSession));
         }
         return null;
     }
@@ -298,4 +304,22 @@ public class SecurityService {
         }
     }
 
+    // Temporal (fase 2, hasta dividir SecurityService en la fase 3): los servicios CRUD ahora lanzan
+    // NotFoundException. Aquí se conserva el comportamiento anterior, en el que "no encontrado"
+    // devolvía null (orNull) o se ignoraba (ignoreNotFound).
+    private static <T> T orNull(Supplier<T> lookup) {
+        try {
+            return lookup.get();
+        } catch (NotFoundException e) {
+            return null;
+        }
+    }
+
+    private static void ignoreNotFound(Runnable action) {
+        try {
+            action.run();
+        } catch (NotFoundException e) {
+            // Antes el error quedaba en un ApiResponse que nadie leía.
+        }
+    }
 }
