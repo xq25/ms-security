@@ -1,0 +1,43 @@
+# Bugs y hallazgos conocidos
+
+Comportamiento actual que las pruebas de caracterización fijan con `BUG CONOCIDO` en el `@DisplayName` ([ADR-005](adr/ADR-005-estrategia-de-pruebas.md)). Los códigos P-n y S-n son los del [plan de refactorización](refactor/PLAN-REFACTOR.md); B-n son bugs funcionales encontrados en la fase 1.
+
+Cuando un bug se corrige en su rama `fix/`, su prueba cambia en el mismo PR y la fila pasa a **Corregido**, con el PR.
+
+Ejecutar las pruebas unitarias (sin `contextLoads`, que necesita Mongo y Firebase):
+
+```
+mvnw test -Dtest='!MsSecurityApplicationTests'
+```
+
+## Seguridad
+
+| Código | Comportamiento actual | Prueba | Se corrige con | Estado |
+|---|---|---|---|---|
+| P-1 | `UserService.update` modifica cualquier id: el servicio no sabe quién pide el cambio | `UserServiceTest` | [ADR-008](adr/ADR-008-pertenencia-de-usuarios-y-perfiles.md) | Pendiente |
+| P-2 | El hash de la contraseña sale en `GET /api/users/{id}`, `/api/profiles/user/{id}`, `/api/user-role/user/{id}` y `/api/sessions` | `ApiExposureTest`, `UserServiceTest` | [ADR-009](adr/ADR-009-la-contrasena-nunca-sale.md) | Pendiente |
+| P-3 | `ProfileService` lee, crea (con el `user` del cuerpo) y borra perfiles de cualquier usuario | `ProfileServiceTest` | ADR-008 | Pendiente |
+| P-4 | `PUT /api/users/{id}` vuelve a hashear lo que recibe: reenviar el hash guarda el hash del hash. Con `password: null` lanza `NullPointerException` (500) y no guarda | `UserServiceTest`, `EncryptionServiceTest` | ADR-009 | Pendiente — **confirmado** |
+| P-6 | `DELETE /api/photos/delete` borra el archivo que nombre la URL, sea de quien sea | `PhotoServiceTest`, `LocalPhotoStorageServiceTest` | ADR-008 | Pendiente |
+| S-1 | El registro asigna el rol que envía el cliente, también `admin` | `SecurityServiceTest` | [ADR-014](adr/ADR-014-autenticacion-y-sesiones.md) | Pendiente |
+| S-2 | La clave JWT es aleatoria por instancia: otro arranque no reconoce los tokens | `JwtServiceTest` | ADR-014 | Pendiente |
+| S-3 | `getUser` acepta cualquier token vigente sin consultar la sesión; el token no lleva id de sesión; la sesión del registro nace activa sin 2FA | `ValidatorsServiceTest`, `JwtServiceTest`, `SecurityServiceTest` | ADR-014 | Pendiente — **confirmado** |
+| S-4 | El código 2FA siempre empieza por `00` (10 000 valores); `validatecode2FA` no comprueba vencimiento ni limita intentos | `JwtServiceTest`, `SecurityServiceTest` | ADR-014 | Pendiente |
+| S-5 | `get-temporal-session` convierte el token del correo en una sesión activa y completa; al quedar activa no cuenta como "usada" | `SecurityServiceTest` | ADR-014 | Pendiente |
+| S-6 | Contraseñas con SHA-256 sin sal | `EncryptionServiceTest`, `UserServiceTest` | [ADR-012](adr/ADR-012-hash-de-contrasenas.md) | Pendiente |
+| S-7 | Un usuario OAuth entra por login manual con la contraseña `"OAUTH_USER"` (si recibe el 2FA en su correo) | `SecurityServiceTest` | ADR-014 | Pendiente — **confirmado** |
+| S-8 | `ValidatorsService` imprime la cabecera `Authorization` y el token | `ValidatorsServiceTest` | [ADR-015](adr/ADR-015-endurecimiento.md) | Pendiente |
+| S-9 | `GET /api/sessions` devuelve token y código 2FA | `SessionServiceTest`, `ApiExposureTest` | ADR-015 | Pendiente |
+| S-11 | La URL se normaliza con regex: `me` no se reemplaza, `CC10203040` queda `CC?`, `/api/v2` queda `/api/v?` | `ValidatorsServiceTest` | [ADR-013](adr/ADR-013-coincidencia-de-permisos-por-patron.md) | Pendiente |
+| S-14 | `assign-role` de `getway` no valida `secretKey` y nginx lo publica: cualquiera se asigna `doctor` o `patient` | `SecurityGetwayControllerContractTest` | ADR-015 (`secretKey`); ms-clasificator ya envía el header | Pendiente — **nuevo** |
+| S-15 | Los roles del sistema se pueden duplicar, renombrar (`admin` → `ADMIN`) y borrar con sus asignaciones | `RoleServiceTest` | [ADR-010](adr/ADR-010-roles-permisos-y-script-de-inicializacion.md) | Pendiente — **nuevo** |
+
+Sin prueba unitaria (se verifican de otra forma): S-10 (`secretKey` con `equals`, se corrige junto con S-14), S-12 (límites en nginx), S-13 (rutas inexistentes en el front).
+
+## Funcionales
+
+| Código | Comportamiento actual | Prueba | Se corrige con | Estado |
+|---|---|---|---|---|
+| B-1 | Si ms-clasificator falla, `existRelation` devuelve `false` y el usuario se puede borrar aunque tenga relación clínica | `ClasificatorServiceTest` | [ADR-007](adr/ADR-007-puertos-hacia-servicios-externos.md) (falla con 503) | Pendiente |
+| B-2 | El enlace del correo de reset apunta siempre a `http://localhost:4200` | `SecurityServiceTest` | Pendiente de decisión (URL del front por configuración) | Pendiente |
+| B-3 | `addRolePermission` no impide asignar dos veces el mismo permiso a un rol | `RolePermissionServiceTest` | Pendiente de decisión | Pendiente |
