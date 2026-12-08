@@ -1,5 +1,7 @@
 package backend.ms_security.access.application;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
@@ -18,6 +20,8 @@ import java.util.List;
 
 @Service
 public class ValidatorsService {
+
+    private static final Logger log = LoggerFactory.getLogger(ValidatorsService.class);
     private final JwtService jwtService;
 
     private final PermissionRepository thePermissionRepository;
@@ -57,12 +61,12 @@ public class ValidatorsService {
         User theUser = this.getUser(request);
 
         if (theUser == null) {
-            System.out.println("❌ Token inválido o usuario no encontrado");
+            log.debug("Token inválido o usuario no encontrado");
             return AuthorizationDecision.invalidToken();
         }
 
         url = url.replaceAll("[0-9a-fA-F]{24}|\\d+", "?");
-        System.out.println("URL " + url + " metodo " + method);
+        log.debug("Validando permiso {} {}", method, url);
 
         Permission thePermission = this.thePermissionRepository.getPermission(url, method);
         List<UserRole> roles = this.theUserRoleRepository.getRolesByUser(theUser.getId());
@@ -77,14 +81,14 @@ public class ValidatorsService {
                 RolePermission theRolePermission = this.theRolePermissionRepository
                         .getRolePermission(theRole.getId(), thePermission.getId());
                 if (theRolePermission != null) {
-                    System.out.println("✅ Permiso concedido");
+                    log.debug("Permiso concedido");
                     return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames);
                 }
             }
             i++;
         }
 
-        System.out.println("❌ El usuario no posee el permiso requerido");
+        log.debug("El usuario no posee el permiso requerido");
         return new AuthorizationDecision(ValidationResult.PERMISSION_DENIED, theUser, roleNames);
     }
 
@@ -108,19 +112,18 @@ public class ValidatorsService {
         User theUser=null;
         // En la request viene dentro del header un campo especifico Authorization.
         String authorizationHeader = request.getHeader("Authorization");
-        System.out.println("Header "+authorizationHeader);
+        // S-8: nunca se registran la cabecera Authorization ni el token (ADR-015).
 
         // Si en el header autorization viene algo continuamos la validacion
         if (authorizationHeader != null && authorizationHeader.startsWith(BEARER_PREFIX)) {
 
             String token = authorizationHeader.substring(BEARER_PREFIX.length());// Recortamos todo el autoriztion para quedarnoiss solo con el contenido del token
-            System.out.println("Bearer Token: " + token);
 
             // Validamos que el token no haya expirado
             boolean validateToken = this.jwtService.validateToken(token);
             if (validateToken){
                 // Desactivamos la seccion del usuario.
-                System.out.println("Token Valido");
+                log.debug("Token válido");
             }
 
             // Del token devuelve al usuario

@@ -1,5 +1,7 @@
 package backend.ms_security.auth.infrastructure.captcha;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -8,6 +10,8 @@ import java.util.Map;
 
 @Service
 public class CaptchaService {
+
+    private static final Logger log = LoggerFactory.getLogger(CaptchaService.class);
 
     private final String secretKey;
 
@@ -41,13 +45,11 @@ public class CaptchaService {
             // v3 devuelve un score — 1.0 es humano, 0.0 es bot
             // Usamos 0.5 como umbral mínimo
             double score = (Double) response.get("score");
-            // depuracion :
-            // System.out.println("reCAPTCHA score: " + score);
 
             return score >= 0.5;
 
         } catch (Exception e) {
-            System.out.println("Error validando captcha: " + e.getMessage());
+            log.warn("Error validando captcha: {}", e.getMessage());
             return false;
         }
     }

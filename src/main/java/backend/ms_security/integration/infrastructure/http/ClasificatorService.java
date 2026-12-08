@@ -1,11 +1,15 @@
 package backend.ms_security.integration.infrastructure.http;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 @Service
 public class ClasificatorService {
+
+    private static final Logger log = LoggerFactory.getLogger(ClasificatorService.class);
 
     private final String clasificatorUrl;
 
@@ -35,7 +39,7 @@ public class ClasificatorService {
 
         } catch (Exception e) {
 
-            System.out.println("❌ Error consultando MS Clasificator: " + e.getMessage());
+            log.warn("Error consultando ms-clasificator: {}", e.getMessage());
             return false;
         }
     }

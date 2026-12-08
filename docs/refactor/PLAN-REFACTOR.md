@@ -21,7 +21,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor` | S-14 | Adelantada | Corregido (`fix/assign-role-secret-key`) |
 | 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
 | 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
-| 5 | Tokens y cabecera `Authorization` impresos en los logs | Fuga de credenciales | S-8 | 2 | Pendiente |
+| 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda para la fase 3 |
 | 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
 | 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
@@ -439,12 +439,12 @@ Cada fase es una o varias ramas con PR (base: la rama de integración, D-8). Nin
 |---|---|---|
 | 0 | ADR 001–007 (proceso y arquitectura) y este plan | docs |
 | 1 | Pruebas de caracterización de los servicios y del interceptor (fijan el comportamiento actual; hallazgos marcados `BUG CONOCIDO`); confirmar con pruebas los hallazgos "a confirmar"; pruebas de contrato de las rutas que usa ms-clasificator (7.1) | test |
-| 2 | Paquetes por feature, DTOs y mappers, `GlobalExceptionHandler`, inyección por constructor, logger | refactor |
-| 3 | Puertos de persistencia y de servicios externos (DIP); división de `SecurityService` (SRP) | refactor |
+| 2 | Paquetes por feature, `GlobalExceptionHandler`, inyección por constructor, logger sin secretos (S-8). Los DTOs pasan a la fase 4 (ADR-009) | refactor |
+| 3 | Puertos de persistencia y de servicios externos (DIP); división de `SecurityService` (SRP); auditoría de S-8 (ADR-015) | refactor |
 | 4 | Pertenencia y contraseña (sección 4.1, ADR-008/009) + cambio del front | fix |
 | 5 | Autenticación: S-1, S-2, S-3, S-4, S-5, S-6, S-7 (cada uno con su ADR) | fix |
 | 6 | Permisos: D-5, script de inicialización, exportar y conciliar Atlas, asignar la matriz | feat |
-| 7 | Endurecimiento: límites de intentos, auditoría, `secretKey`, sesiones sin secretos | fix |
+| 7 | Endurecimiento: límites de intentos, `secretKey`, sesiones sin secretos | fix |
 
 Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse justo después de la fase 1 si el equipo lo decide, porque son los huecos explotables con los permisos actuales.
 

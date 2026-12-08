@@ -8,6 +8,7 @@ import backend.ms_security.access.infrastructure.persistence.PermissionRepositor
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
 import backend.ms_security.auth.infrastructure.jwt.JwtService;
+import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,9 +21,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -203,20 +201,14 @@ class ValidatorsServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-8: imprime en la salida estándar la cabecera Authorization y el token")
-    void imprimeElToken() {
+    @DisplayName("S-8: no registra la cabecera Authorization ni el token en ningún nivel")
+    void noRegistraElToken() {
         tokenValido();
-        PrintStream original = System.out;
-        ByteArrayOutputStream captured = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
-        try {
+        try (LogCapture logs = LogCapture.of(ValidatorsService.class)) {
             validatorsService.getUser(request);
-        } finally {
-            System.setOut(original);
-        }
 
-        String output = captured.toString(StandardCharsets.UTF_8);
-        assertTrue(output.contains("Header Bearer " + TOKEN), output);
-        assertTrue(output.contains("Bearer Token: " + TOKEN), output);
+            assertFalse(logs.text().isEmpty(), "debe registrar algo para que la prueba tenga sentido");
+            assertFalse(logs.text().contains(TOKEN), logs.text());
+        }
     }
 }
