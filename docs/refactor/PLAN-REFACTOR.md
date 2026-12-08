@@ -434,7 +434,7 @@ Cada fase es una o varias ramas con PR (base: la rama de integración, D-8). Nin
 | Fase | Contenido | Tipo |
 |---|---|---|
 | 0 | ADR 001–007 (proceso y arquitectura) y este plan | docs |
-| 1 | Pruebas de caracterización de los servicios y del interceptor (fijan el comportamiento actual; hallazgos marcados `BUG CONOCIDO`); confirmar con pruebas los hallazgos "a confirmar" | test |
+| 1 | Pruebas de caracterización de los servicios y del interceptor (fijan el comportamiento actual; hallazgos marcados `BUG CONOCIDO`); confirmar con pruebas los hallazgos "a confirmar"; pruebas de contrato de las rutas que usa ms-clasificator (7.1) | test |
 | 2 | Paquetes por feature, DTOs y mappers, `GlobalExceptionHandler`, inyección por constructor, logger | refactor |
 | 3 | Puertos de persistencia y de servicios externos (DIP); división de `SecurityService` (SRP) | refactor |
 | 4 | Pertenencia y contraseña (sección 4.1, ADR-008/009) + cambio del front | fix |
