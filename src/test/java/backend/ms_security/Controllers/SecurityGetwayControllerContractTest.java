@@ -33,12 +33,13 @@ class SecurityGetwayControllerContractTest {
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
 
     private SecurityGetwayService gatewayService;
+    private SecurityGetwayController controller;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         gatewayService = mock(SecurityGetwayService.class);
-        SecurityGetwayController controller = new SecurityGetwayController();
+        controller = new SecurityGetwayController();
         ReflectionTestUtils.setField(controller, "theSecurityGetwayService", gatewayService);
         ReflectionTestUtils.setField(controller, "SECRET_KEY_ACCESS", SECRET);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
@@ -123,14 +124,44 @@ class SecurityGetwayControllerContractTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-14: sin secretKey también asigna el rol (responde 200)")
-        void sinSecretAsignaIgual() throws Exception {
-            when(gatewayService.assignDefaultRole(USER_ID, "doctor"))
-                    .thenReturn(ApiResponse.success(userRole(), "Rol asignado al usuario correctamente"));
-
+        @DisplayName("S-14 corregido: sin secretKey responde 401 y no asigna el rol")
+        void sinSecretResponde401() throws Exception {
             mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true));
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.message").value("Invalid secret key"));
+            verifyNoInteractions(gatewayService);
+        }
+
+        @Test
+        @DisplayName("S-14 corregido: con secretKey inválida responde 401 y no asigna el rol")
+        void secretInvalidaResponde401() throws Exception {
+            mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", "otra"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.message").value("Invalid secret key"));
+            verifyNoInteractions(gatewayService);
+        }
+
+        @Test
+        @DisplayName("S-10: una secretKey que solo comparte el prefijo, o de otra longitud, no pasa")
+        void prefijoNoPasa() throws Exception {
+            mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET.substring(0, 5)))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET + "x"))
+                    .andExpect(status().isUnauthorized());
+            verifyNoInteractions(gatewayService);
+        }
+
+        @Test
+        @DisplayName("si la secretKey no está configurada, toda petición responde 401")
+        void sinSecretConfigurada() throws Exception {
+            ReflectionTestUtils.setField(controller, "SECRET_KEY_ACCESS", null);
+
+            mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(get(BASE + USER_ID + "/exist").header("secretKey", SECRET))
+                    .andExpect(status().isUnauthorized());
+            verifyNoInteractions(gatewayService);
         }
     }
 

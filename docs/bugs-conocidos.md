@@ -29,10 +29,11 @@ mvnw test -Dtest='!MsSecurityApplicationTests'
 | S-8 | `ValidatorsService` imprime la cabecera `Authorization` y el token | `ValidatorsServiceTest` | [ADR-015](adr/ADR-015-endurecimiento.md) | Pendiente |
 | S-9 | `GET /api/sessions` devuelve token y código 2FA | `SessionServiceTest`, `ApiExposureTest` | ADR-015 | Pendiente |
 | S-11 | La URL se normaliza con regex: `me` no se reemplaza, `CC10203040` queda `CC?`, `/api/v2` queda `/api/v?` | `ValidatorsServiceTest` | [ADR-013](adr/ADR-013-coincidencia-de-permisos-por-patron.md) | Pendiente |
-| S-14 | `assign-role` de `getway` no valida `secretKey` y nginx lo publica: cualquiera se asigna `doctor` o `patient` | `SecurityGetwayControllerContractTest` | ADR-015 (`secretKey`); ms-clasificator ya envía el header | Pendiente — **nuevo** |
+| S-14 | `assign-role` de `getway` no valida `secretKey` y nginx lo publica: cualquiera se asigna `doctor` o `patient` | `SecurityGetwayControllerContractTest` | ADR-015 (`secretKey`); ms-clasificator ya envía el header | **Corregido** (`fix/assign-role-secret-key`): responde `401` sin `secretKey` válida |
+| S-10 | `secretKey` se comparaba con `equals`. Ahora en tiempo constante (`MessageDigest.isEqual`); sin `ms.secret.key` configurada, toda petición interna responde `401` | `SecurityGetwayControllerContractTest` | ADR-015 | **Corregido** (`fix/assign-role-secret-key`); quitar el valor por defecto de la configuración queda para la fase 7 |
 | S-15 | Los roles del sistema se pueden duplicar, renombrar (`admin` → `ADMIN`) y borrar con sus asignaciones | `RoleServiceTest` | [ADR-010](adr/ADR-010-roles-permisos-y-script-de-inicializacion.md) | Pendiente — **nuevo** |
 
-Sin prueba unitaria (se verifican de otra forma): S-10 (`secretKey` con `equals`, se corrige junto con S-14), S-12 (límites en nginx), S-13 (rutas inexistentes en el front).
+Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13 (rutas inexistentes en el front).
 
 ## Funcionales
 
