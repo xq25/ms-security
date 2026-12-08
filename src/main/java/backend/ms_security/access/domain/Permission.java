@@ -7,7 +7,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Data
-@Document
+@Document(collection = "permission") // Colección fija: renombrar la clase no la cambia (ADR-002)
 public class Permission {
 
     @Id

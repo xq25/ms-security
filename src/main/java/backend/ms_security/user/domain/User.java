@@ -5,7 +5,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Data // Nos ahorra la implementacion de Accesores y mutadores
-@Document // Genera una coleccion automatica dentro de la base de datos en relacion con esta clase
+@Document(collection = "user") // Colección fija: renombrar la clase no la cambia (ADR-002)
 public class User {
     @Id // Define la primary key de la coleccion que se esta generando
     private String id;

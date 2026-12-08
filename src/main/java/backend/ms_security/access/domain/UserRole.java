@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.core.mapping.DBRef;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Data
-@Document
+@Document(collection = "userRole") // Colección fija: renombrar la clase no la cambia (ADR-002)
 public class UserRole {
     @Id
     private String id;

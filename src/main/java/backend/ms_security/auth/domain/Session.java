@@ -10,7 +10,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
 
 @Data
-@Document
+@Document(collection = "session") // Colección fija: renombrar la clase no la cambia (ADR-002)
 public class Session {
     @Id
     private String id;
