@@ -15,12 +15,16 @@ import java.util.UUID;
 public class LocalPhotoStorageService implements PhotoStorageService {
 
     // En tu application.properties defines: app.storage.location=uploads/photos
-    @Value("${app.storage.location}")
-    private String storageLocation;
+    private final String storageLocation;
 
     // En tu application.properties defines: app.base.url=http://localhost:8080
-    @Value("${app.base.url}")
-    private String baseUrl;
+    private final String baseUrl;
+
+    public LocalPhotoStorageService(@Value("${app.storage.location}") String storageLocation,
+            @Value("${app.base.url}") String baseUrl) {
+        this.storageLocation = storageLocation;
+        this.baseUrl = baseUrl;
+    }
 
     @Override
     public String store(MultipartFile file) {

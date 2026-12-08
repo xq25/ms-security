@@ -9,7 +9,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -31,8 +30,7 @@ class SecurityControllerRegisterTest {
     @BeforeEach
     void setUp() {
         securityService = mock(SecurityService.class);
-        SecurityController controller = new SecurityController();
-        ReflectionTestUtils.setField(controller, "theSecurityService", securityService);
+        SecurityController controller = new SecurityController(securityService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 

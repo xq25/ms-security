@@ -3,7 +3,6 @@ package backend.ms_security.access.api;
 import backend.ms_security.access.application.RoleService;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/roles")
 public class RoleController {
 
-    @Autowired
-    private RoleService theRoleService;
+    private final RoleService theRoleService;
+
+    public RoleController(RoleService theRoleService) {
+        this.theRoleService = theRoleService;
+    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Role>>> find() {

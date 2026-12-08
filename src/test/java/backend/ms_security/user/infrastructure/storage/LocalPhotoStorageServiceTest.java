@@ -5,7 +5,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,9 +24,7 @@ class LocalPhotoStorageServiceTest {
     @BeforeEach
     void setUp() {
         storage = tempDir.resolve("photos");
-        service = new LocalPhotoStorageService();
-        ReflectionTestUtils.setField(service, "storageLocation", storage.toString());
-        ReflectionTestUtils.setField(service, "baseUrl", "http://localhost:8080");
+        service = new LocalPhotoStorageService(storage.toString(), "http://localhost:8080");
     }
 
     @Test

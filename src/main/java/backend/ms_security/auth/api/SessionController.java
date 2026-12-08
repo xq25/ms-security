@@ -3,7 +3,6 @@ package backend.ms_security.auth.api;
 import backend.ms_security.auth.application.SessionService;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/sessions")
 public class SessionController {
 
-    @Autowired
-    private SessionService theSessionService;
+    private final SessionService theSessionService;
+
+    public SessionController(SessionService theSessionService) {
+        this.theSessionService = theSessionService;
+    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Session>>> find() {

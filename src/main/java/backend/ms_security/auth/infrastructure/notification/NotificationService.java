@@ -10,8 +10,11 @@ import java.util.Map;
 @Service
 public class NotificationService {
 
-    @Value("${notifications.url}")
-    private String notificationsUrl;
+    private final String notificationsUrl;
+
+    public NotificationService(@Value("${notifications.url}") String notificationsUrl) {
+        this.notificationsUrl = notificationsUrl;
+    }
 
     private final RestTemplate restTemplate = new RestTemplate();
 

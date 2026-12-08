@@ -3,7 +3,6 @@ package backend.ms_security.access.api;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/user-role")
 public class UserRoleController {
 
-    @Autowired
-    private UserRoleService theUserRoleService;
+    private final UserRoleService theUserRoleService;
+
+    public UserRoleController(UserRoleService theUserRoleService) {
+        this.theUserRoleService = theUserRoleService;
+    }
 
     @GetMapping("user/{user_id}")
     public ResponseEntity<ApiResponse<List<UserRole>>> getRolesByUser(@PathVariable String user_id) {

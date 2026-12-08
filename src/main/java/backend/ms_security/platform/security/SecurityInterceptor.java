@@ -5,7 +5,6 @@ import backend.ms_security.access.application.ValidatorsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -19,8 +18,11 @@ import java.util.Map;
 // Implementamos el interceptor propio de Spring Boot (Handler Interceptor). Este es el celador que va a validar quien entra y no. Mediante ValidationService
 public class SecurityInterceptor implements HandlerInterceptor {
 
-    @Autowired // Inyectamos las validaciones
-    private ValidatorsService validatorService;
+    private final ValidatorsService validatorService; // Inyectamos las validaciones
+
+    public SecurityInterceptor(ValidatorsService validatorService) {
+        this.validatorService = validatorService;
+    }
 
     /// Antes de entrar algo al backend, entra por aqui. Esto para poder validar el request.
     @Override

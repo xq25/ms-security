@@ -5,7 +5,6 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -13,17 +12,23 @@ import java.util.Map;
 
 @Service
 public class SecurityGetwayService {
-    @Value("${default.role.patient}")
-    private String DEFAULT_PATIENT_ID;
+    private final String DEFAULT_PATIENT_ID;
 
-    @Value("${default.role.doctor}")
-    private String DEFAULT_DOCTOR_ID;
+    private final String DEFAULT_DOCTOR_ID;
 
-    @Autowired
-    private UserService theUserService;
+    private final UserService theUserService;
 
-    @Autowired
-    private UserRoleService theUserRoleService;
+    private final UserRoleService theUserRoleService;
+
+    public SecurityGetwayService(@Value("${default.role.patient}") String DEFAULT_PATIENT_ID,
+            @Value("${default.role.doctor}") String DEFAULT_DOCTOR_ID,
+            UserService theUserService,
+            UserRoleService theUserRoleService) {
+        this.DEFAULT_PATIENT_ID = DEFAULT_PATIENT_ID;
+        this.DEFAULT_DOCTOR_ID = DEFAULT_DOCTOR_ID;
+        this.theUserService = theUserService;
+        this.theUserRoleService = theUserRoleService;
+    }
 
     public boolean existUserById(String user_id) {
         return this.theUserService.existUserById(user_id);

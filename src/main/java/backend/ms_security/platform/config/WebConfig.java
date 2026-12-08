@@ -2,7 +2,6 @@ package backend.ms_security.platform.config;
 
 import backend.ms_security.platform.security.SecurityInterceptor;
 import org.springframework.web.filter.CorsFilter;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -19,17 +18,22 @@ import java.util.Arrays;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
     // Inyectamos el interceptor
-    @Autowired
-    private SecurityInterceptor securityInterceptor; // Valida el token, los permisos, etc.
+    private final SecurityInterceptor securityInterceptor; // Valida el token, los permisos, etc.
 
-    @Value("${app.storage.location}")
-    private String storageLocation;
+    private final String storageLocation;
 
     // Orígenes permitidos para CORS. En local: "http://localhost:4200".
     // En Docker se inyecta via env var APP_CORS_ALLOWED_ORIGINS="http://localhost"
     // (Spring Boot convierte APP_CORS_ALLOWED_ORIGINS → app.cors.allowed-origins)
-    @Value("${app.cors.allowed-origins:http://localhost:4200}")
-    private String corsAllowedOrigins;
+    private final String corsAllowedOrigins;
+
+    public WebConfig(SecurityInterceptor securityInterceptor,
+            @Value("${app.storage.location}") String storageLocation,
+            @Value("${app.cors.allowed-origins:http://localhost:4200}") String corsAllowedOrigins) {
+        this.securityInterceptor = securityInterceptor;
+        this.storageLocation = storageLocation;
+        this.corsAllowedOrigins = corsAllowedOrigins;
+    }
 
     // Este Bean corre ANTES del interceptor, resuelve el OPTIONS limpiamente (Verificar)
     @Bean

@@ -3,7 +3,6 @@ package backend.ms_security.access.api;
 import backend.ms_security.access.application.PermissionService;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/permissions")
 public class PermissionController {
 
-    @Autowired
-    private PermissionService thePermissionService;
+    private final PermissionService thePermissionService;
+
+    public PermissionController(PermissionService thePermissionService) {
+        this.thePermissionService = thePermissionService;
+    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Permission>>> find() {

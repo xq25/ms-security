@@ -3,7 +3,6 @@ package backend.ms_security.user.api;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/users")
 public class UserController {
 
-    @Autowired
-    private UserService theUserService;
+    private final UserService theUserService;
+
+    public UserController(UserService theUserService) {
+        this.theUserService = theUserService;
+    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<User>>> find() {

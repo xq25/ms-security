@@ -7,7 +7,6 @@ import backend.ms_security.access.infrastructure.persistence.PermissionRepositor
 import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
 import backend.ms_security.access.infrastructure.persistence.RoleRepository;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,12 +14,17 @@ import java.util.List;
 @Service
 public class RolePermissionService {
 
-    @Autowired
-    private RolePermissionRepository theRolePermissionRepository;
-    @Autowired
-    private RoleRepository theRoleRepository;
-    @Autowired
-    private PermissionRepository thePermissionRepository;
+    private final RolePermissionRepository theRolePermissionRepository;
+    private final RoleRepository theRoleRepository;
+    private final PermissionRepository thePermissionRepository;
+
+    public RolePermissionService(RolePermissionRepository theRolePermissionRepository,
+            RoleRepository theRoleRepository,
+            PermissionRepository thePermissionRepository) {
+        this.theRolePermissionRepository = theRolePermissionRepository;
+        this.theRoleRepository = theRoleRepository;
+        this.thePermissionRepository = thePermissionRepository;
+    }
 
     public ApiResponse<List<RolePermission>> getPermissionsByRole(String role_id) {
         return ApiResponse.success(this.theRolePermissionRepository.getPermissionsByRole(role_id), "Permisos del rol obtenidos correctamente");

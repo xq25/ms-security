@@ -1,15 +1,17 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.user.application.port.out.PhotoStorageService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class PhotoService {
 
-    @Autowired
-    private PhotoStorageService photoStorageService; // Inyecta la interfaz, no la implementacion
+    private final PhotoStorageService photoStorageService; // Inyecta la interfaz, no la implementacion
+
+    public PhotoService(PhotoStorageService photoStorageService) {
+        this.photoStorageService = photoStorageService;
+    }
 
     public String uploadPhoto(MultipartFile file) {
         validateFile(file);

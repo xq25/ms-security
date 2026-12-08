@@ -7,8 +7,11 @@ import org.springframework.web.client.RestTemplate;
 @Service
 public class ClasificatorService {
 
-    @Value("${clasificator.url}")
-    private String clasificatorUrl;
+    private final String clasificatorUrl;
+
+    public ClasificatorService(@Value("${clasificator.url}") String clasificatorUrl) {
+        this.clasificatorUrl = clasificatorUrl;
+    }
 
     private final RestTemplate restTemplate = new RestTemplate();
 

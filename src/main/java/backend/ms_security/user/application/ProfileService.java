@@ -3,7 +3,6 @@ package backend.ms_security.user.application;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,8 +10,11 @@ import java.util.List;
 @Service
 public class ProfileService {
 
-    @Autowired
-    private ProfileRepository theProfileRepository;
+    private final ProfileRepository theProfileRepository;
+
+    public ProfileService(ProfileRepository theProfileRepository) {
+        this.theProfileRepository = theProfileRepository;
+    }
 
     public ApiResponse<List<Profile>> find() {
         return ApiResponse.success(this.theProfileRepository.findAll(), "Perfiles obtenidos correctamente");

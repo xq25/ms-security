@@ -7,7 +7,6 @@ import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,12 +14,17 @@ import java.util.List;
 @Service
 public class UserRoleService {
 
-    @Autowired
-    private UserRoleRepository theUserRoleRepository;
-    @Autowired
-    private RoleRepository theRoleRepository;
-    @Autowired
-    private UserRepository theUserRepository;
+    private final UserRoleRepository theUserRoleRepository;
+    private final RoleRepository theRoleRepository;
+    private final UserRepository theUserRepository;
+
+    public UserRoleService(UserRoleRepository theUserRoleRepository,
+            RoleRepository theRoleRepository,
+            UserRepository theUserRepository) {
+        this.theUserRoleRepository = theUserRoleRepository;
+        this.theRoleRepository = theRoleRepository;
+        this.theUserRepository = theUserRepository;
+    }
 
     public ApiResponse<List<UserRole>> getRolesByUser(String user_id) {
         User theUser = this.theUserRepository.findById(user_id).orElse(null);

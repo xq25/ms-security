@@ -17,7 +17,6 @@ import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -53,14 +52,10 @@ class ApiExposureTest {
         profileService = mock(ProfileService.class);
         userRoleService = mock(UserRoleService.class);
 
-        UserController users = new UserController();
-        ReflectionTestUtils.setField(users, "theUserService", userService);
-        SessionController sessions = new SessionController();
-        ReflectionTestUtils.setField(sessions, "theSessionService", sessionService);
-        ProfileController profiles = new ProfileController();
-        ReflectionTestUtils.setField(profiles, "theProfileService", profileService);
-        UserRoleController userRoles = new UserRoleController();
-        ReflectionTestUtils.setField(userRoles, "theUserRoleService", userRoleService);
+        UserController users = new UserController(userService);
+        SessionController sessions = new SessionController(sessionService);
+        ProfileController profiles = new ProfileController(profileService);
+        UserRoleController userRoles = new UserRoleController(userRoleService);
 
         mockMvc = MockMvcBuilders.standaloneSetup(users, sessions, profiles, userRoles).build();
         user = new User("u-1", "Ana", "ana@test.local", HASH);

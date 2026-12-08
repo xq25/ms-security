@@ -32,8 +32,7 @@ class ClasificatorServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ClasificatorService();
-        ReflectionTestUtils.setField(service, "clasificatorUrl", BASE_URL);
+        service = new ClasificatorService(BASE_URL);
         RestTemplate restTemplate = (RestTemplate) ReflectionTestUtils.getField(service, "restTemplate");
         server = MockRestServiceServer.bindTo(restTemplate).build();
     }

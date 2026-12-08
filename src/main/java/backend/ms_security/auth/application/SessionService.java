@@ -3,7 +3,6 @@ package backend.ms_security.auth.application;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
 import backend.ms_security.shared.api.ApiResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,8 +10,11 @@ import java.util.List;
 @Service
 public class SessionService {
 
-    @Autowired
-    private SessionRepository theSessionRepository;
+    private final SessionRepository theSessionRepository;
+
+    public SessionService(SessionRepository theSessionRepository) {
+        this.theSessionRepository = theSessionRepository;
+    }
 
     public ApiResponse<List<Session>> find() {
         return ApiResponse.success(this.theSessionRepository.findAll(), "Sesiones obtenidas correctamente");

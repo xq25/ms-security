@@ -8,7 +8,6 @@ import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -42,10 +41,9 @@ class SecurityControllerAuthorizeTest {
     @BeforeEach
     void setUp() {
         validatorsService = mock(ValidatorsService.class);
-        SecurityService securityService = new SecurityService();
-        ReflectionTestUtils.setField(securityService, "theValidatorService", validatorsService);
-        SecurityController controller = new SecurityController();
-        ReflectionTestUtils.setField(controller, "theSecurityService", securityService);
+        SecurityService securityService = new SecurityService(null, null, null, null, null, null, null, null,
+                validatorsService, null, null, null, null);
+        SecurityController controller = new SecurityController(securityService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 

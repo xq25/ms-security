@@ -26,12 +26,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Date;
 
@@ -67,14 +65,15 @@ class SecurityServiceTest {
     @Mock private UserRoleService userRoleService;
     @Mock private RoleService roleService;
 
-    @InjectMocks private SecurityService securityService;
+    private SecurityService securityService;
 
     private User storedUser;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(securityService, "RESET_TOKEN_EXPIRATION", 300_000L);
-        ReflectionTestUtils.setField(securityService, "DEFAULT_PATIENT_ROLE_ID", "r-patient");
+        securityService = new SecurityService(userService, encryptionService, jwtService, sessionService,
+                firebaseAuthService, captchaService, profileService, notificationService, validatorsService,
+                userRoleService, roleService, 300_000L, "r-patient");
         storedUser = new User(USER_ID, "Ana", EMAIL, encryptionService.convertSHA256("Clave123"));
     }
 

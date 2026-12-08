@@ -18,8 +18,11 @@ import java.util.Map;
 public class JwtService {
     // Necesitamos dos variables de entorno para que JWT funcione. SecretKey y expiration. La secretkey puede ser fija y ser cargada desde el propierties o generarse cada vez que se corre el aplicativo
 
-    @Value("${jwt.expiration}") // (Expiracion del token).
-    private Long expiration; // Tiempo de expiración del token en milisegundos.
+    private final Long expiration; // Expiración del token: tiempo de expiración del token en milisegundos.
+
+    public JwtService(@Value("${jwt.expiration}") Long expiration) {
+        this.expiration = expiration;
+    }
 
     // CADA VEZ QUE SE CORRE EL PROGRAMA SE GENERA UNA NUEVA SECRET KEY (POR TANTO, NO PUEDE HABER UNA SESSION VALIDA, ANTES DE CORRER NUEVAMENTE EL PROGRAMA)
     private final Key secretKey = Keys.secretKeyFor(SignatureAlgorithm.HS512);

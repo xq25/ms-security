@@ -11,7 +11,6 @@ import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,18 +18,26 @@ import java.util.List;
 @Service
 public class UserService {
 
-    @Autowired
-    private UserRepository theUserRepository;
-    @Autowired
-    private ProfileRepository theProfileRepository;
-    @Autowired
-    private SessionRepository theSessionRepository;
-    @Autowired
-    private UserRoleRepository theUserRoleRepository;
-    @Autowired
-    private EncryptionService theEncryption;
-    @Autowired
-    private ClasificatorService clasificatorService;
+    private final UserRepository theUserRepository;
+    private final ProfileRepository theProfileRepository;
+    private final SessionRepository theSessionRepository;
+    private final UserRoleRepository theUserRoleRepository;
+    private final EncryptionService theEncryption;
+    private final ClasificatorService clasificatorService;
+
+    public UserService(UserRepository theUserRepository,
+            ProfileRepository theProfileRepository,
+            SessionRepository theSessionRepository,
+            UserRoleRepository theUserRoleRepository,
+            EncryptionService theEncryption,
+            ClasificatorService clasificatorService) {
+        this.theUserRepository = theUserRepository;
+        this.theProfileRepository = theProfileRepository;
+        this.theSessionRepository = theSessionRepository;
+        this.theUserRoleRepository = theUserRoleRepository;
+        this.theEncryption = theEncryption;
+        this.clasificatorService = clasificatorService;
+    }
 
     public ApiResponse<List<User>> find() {
         return ApiResponse.success(this.theUserRepository.findAll(), "Usuarios obtenidos correctamente");

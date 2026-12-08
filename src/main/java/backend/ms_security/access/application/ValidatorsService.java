@@ -11,7 +11,6 @@ import backend.ms_security.auth.infrastructure.jwt.JwtService;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.infrastructure.persistence.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -19,20 +18,27 @@ import java.util.List;
 
 @Service
 public class ValidatorsService {
-    @Autowired
-    private JwtService jwtService;
+    private final JwtService jwtService;
 
-    @Autowired
-    private PermissionRepository thePermissionRepository;
+    private final PermissionRepository thePermissionRepository;
 
-    @Autowired
-    private UserRepository theUserRepository;
+    private final UserRepository theUserRepository;
 
-    @Autowired
-    private RolePermissionRepository theRolePermissionRepository;
+    private final RolePermissionRepository theRolePermissionRepository;
 
-    @Autowired
-    private UserRoleRepository theUserRoleRepository;
+    private final UserRoleRepository theUserRoleRepository;
+
+    public ValidatorsService(JwtService jwtService,
+            PermissionRepository thePermissionRepository,
+            UserRepository theUserRepository,
+            RolePermissionRepository theRolePermissionRepository,
+            UserRoleRepository theUserRoleRepository) {
+        this.jwtService = jwtService;
+        this.thePermissionRepository = thePermissionRepository;
+        this.theUserRepository = theUserRepository;
+        this.theRolePermissionRepository = theRolePermissionRepository;
+        this.theUserRoleRepository = theUserRoleRepository;
+    }
 
     private static final String BEARER_PREFIX = "Bearer ";
 

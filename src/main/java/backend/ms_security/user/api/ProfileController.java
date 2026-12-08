@@ -3,7 +3,6 @@ package backend.ms_security.user.api;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,8 +14,11 @@ import java.util.List;
 @RequestMapping("/api/profiles")
 public class ProfileController {
 
-    @Autowired
-    private ProfileService theProfileService;
+    private final ProfileService theProfileService;
+
+    public ProfileController(ProfileService theProfileService) {
+        this.theProfileService = theProfileService;
+    }
 
     @GetMapping("")
     public ResponseEntity<ApiResponse<List<Profile>>> find() {

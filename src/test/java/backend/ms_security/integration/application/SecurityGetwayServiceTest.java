@@ -11,10 +11,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -31,14 +29,13 @@ class SecurityGetwayServiceTest {
 
     @Mock private UserService userService;
     @Mock private UserRoleService userRoleService;
-    @InjectMocks private SecurityGetwayService gatewayService;
+    private SecurityGetwayService gatewayService;
 
     private final User user = new User("u-1", "Ana", "ana@test.local", "hash");
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(gatewayService, "DEFAULT_PATIENT_ID", PATIENT_ROLE_ID);
-        ReflectionTestUtils.setField(gatewayService, "DEFAULT_DOCTOR_ID", DOCTOR_ROLE_ID);
+        gatewayService = new SecurityGetwayService(PATIENT_ROLE_ID, DOCTOR_ROLE_ID, userService, userRoleService);
     }
 
     @Nested

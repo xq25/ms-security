@@ -23,7 +23,6 @@ import backend.ms_security.user.domain.User;
 import java.util.Date;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -32,45 +31,60 @@ import com.google.firebase.auth.FirebaseToken;
 @Service
 public class SecurityService {
 
-    @Autowired
-    private UserService theUserService;
+    private final UserService theUserService;
 
-    @Autowired
-    private EncryptionService theEncryptionService;
+    private final EncryptionService theEncryptionService;
 
-    @Autowired
-    private JwtService theJwtService;
+    private final JwtService theJwtService;
 
-    @Autowired
-    private SessionService theSessionService;
+    private final SessionService theSessionService;
 
-    @Autowired
-    private FirebaseAuthService theFirebaseAuthService;
+    private final FirebaseAuthService theFirebaseAuthService;
 
-    @Autowired
-    private CaptchaService theCaptchaService;
+    private final CaptchaService theCaptchaService;
 
-    @Autowired
-    private ProfileService theProfileService;
+    private final ProfileService theProfileService;
 
-    @Autowired
-    private NotificationService theNotificationService;
+    private final NotificationService theNotificationService;
 
-    @Autowired
-    private ValidatorsService theValidatorService;
+    private final ValidatorsService theValidatorService;
 
-    @Autowired
-    private UserRoleService theUserRoleService;
+    private final UserRoleService theUserRoleService;
 
-    @Autowired
-    private RoleService theRoleService;
+    private final RoleService theRoleService;
 
-    @Value("${rest.expiration}")
-    private Long RESET_TOKEN_EXPIRATION;
+    private final Long RESET_TOKEN_EXPIRATION;
 
     // Rol que recibe todo usuario registrado por la ruta pública (ADR-014, S-1).
-    @Value("${default.role.patient}")
-    private String DEFAULT_PATIENT_ROLE_ID;
+    private final String DEFAULT_PATIENT_ROLE_ID;
+
+    public SecurityService(UserService theUserService,
+            EncryptionService theEncryptionService,
+            JwtService theJwtService,
+            SessionService theSessionService,
+            FirebaseAuthService theFirebaseAuthService,
+            CaptchaService theCaptchaService,
+            ProfileService theProfileService,
+            NotificationService theNotificationService,
+            ValidatorsService theValidatorService,
+            UserRoleService theUserRoleService,
+            RoleService theRoleService,
+            @Value("${rest.expiration}") Long RESET_TOKEN_EXPIRATION,
+            @Value("${default.role.patient}") String DEFAULT_PATIENT_ROLE_ID) {
+        this.theUserService = theUserService;
+        this.theEncryptionService = theEncryptionService;
+        this.theJwtService = theJwtService;
+        this.theSessionService = theSessionService;
+        this.theFirebaseAuthService = theFirebaseAuthService;
+        this.theCaptchaService = theCaptchaService;
+        this.theProfileService = theProfileService;
+        this.theNotificationService = theNotificationService;
+        this.theValidatorService = theValidatorService;
+        this.theUserRoleService = theUserRoleService;
+        this.theRoleService = theRoleService;
+        this.RESET_TOKEN_EXPIRATION = RESET_TOKEN_EXPIRATION;
+        this.DEFAULT_PATIENT_ROLE_ID = DEFAULT_PATIENT_ROLE_ID;
+    }
 
     // Register With DefaultRole: el rol lo decide el servidor, nunca el cliente (ADR-014, S-1).
     public ApiResponse<Session> register(User newUser) {

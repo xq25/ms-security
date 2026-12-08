@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -33,16 +32,12 @@ class SecurityGetwayControllerContractTest {
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
 
     private SecurityGetwayService gatewayService;
-    private SecurityGetwayController controller;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         gatewayService = mock(SecurityGetwayService.class);
-        controller = new SecurityGetwayController();
-        ReflectionTestUtils.setField(controller, "theSecurityGetwayService", gatewayService);
-        ReflectionTestUtils.setField(controller, "SECRET_KEY_ACCESS", SECRET);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new SecurityGetwayController(gatewayService, SECRET)).build();
     }
 
     @Nested
@@ -155,7 +150,7 @@ class SecurityGetwayControllerContractTest {
         @Test
         @DisplayName("si la secretKey no está configurada, toda petición responde 401")
         void sinSecretConfigurada() throws Exception {
-            ReflectionTestUtils.setField(controller, "SECRET_KEY_ACCESS", null);
+            mockMvc = MockMvcBuilders.standaloneSetup(new SecurityGetwayController(gatewayService, null)).build();
 
             mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
                     .andExpect(status().isUnauthorized());

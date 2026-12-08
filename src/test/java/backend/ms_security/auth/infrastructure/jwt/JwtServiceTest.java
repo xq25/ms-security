@@ -32,8 +32,7 @@ class JwtServiceTest {
     }
 
     private JwtService newJwtService() {
-        JwtService service = new JwtService();
-        ReflectionTestUtils.setField(service, "expiration", ONE_HOUR);
+        JwtService service = new JwtService(ONE_HOUR);
         return service;
     }
 

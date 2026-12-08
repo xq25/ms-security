@@ -4,7 +4,6 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.integration.application.SecurityGetwayService;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,11 +16,15 @@ import java.security.MessageDigest;
 @RequestMapping("getway/security/api")
 public class SecurityGetwayController {
 
-    @Autowired
-    private SecurityGetwayService theSecurityGetwayService;
+    private final SecurityGetwayService theSecurityGetwayService;
 
-    @Value("${ms.secret.key}")
-    private String SECRET_KEY_ACCESS;
+    private final String SECRET_KEY_ACCESS;
+
+    public SecurityGetwayController(SecurityGetwayService theSecurityGetwayService,
+            @Value("${ms.secret.key}") String SECRET_KEY_ACCESS) {
+        this.theSecurityGetwayService = theSecurityGetwayService;
+        this.SECRET_KEY_ACCESS = SECRET_KEY_ACCESS;
+    }
 
     // Comparación en tiempo constante (ADR-015, S-10).
     private boolean isInvalidSecret(String secretKey) {

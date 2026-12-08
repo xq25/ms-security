@@ -10,7 +10,6 @@ import backend.ms_security.user.domain.User;
 import java.util.HashMap;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,8 +19,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/public/security")
 public class SecurityController {
 
-    @Autowired
-    private SecurityService theSecurityService;
+    private final SecurityService theSecurityService;
+
+    public SecurityController(SecurityService theSecurityService) {
+        this.theSecurityService = theSecurityService;
+    }
 
     // REGISTER CON ASIGNACION DE ROLE POR DEFECTO
     @PostMapping("register")
