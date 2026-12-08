@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 @RestController
 @RequestMapping("getway/security/api")
 public class SecurityGetwayController {
@@ -20,8 +23,14 @@ public class SecurityGetwayController {
     @Value("${ms.secret.key}")
     private String SECRET_KEY_ACCESS;
 
+    // Comparación en tiempo constante (ADR-015, S-10).
     private boolean isInvalidSecret(String secretKey) {
-        return secretKey == null || !secretKey.equals(SECRET_KEY_ACCESS);
+        if (secretKey == null || SECRET_KEY_ACCESS == null) {
+            return true;
+        }
+        return !MessageDigest.isEqual(
+                secretKey.getBytes(StandardCharsets.UTF_8),
+                SECRET_KEY_ACCESS.getBytes(StandardCharsets.UTF_8));
     }
 
     @GetMapping("user/email/{email}")
@@ -73,7 +82,14 @@ public class SecurityGetwayController {
 
     // ASSING DEFAULT ROLE, SOLO LOS CONTEMPLADOS DENTRO DE ESTE SISTEMA
     @PostMapping("{userId}/assign-role/{defaultRoleKey}")
-    public ResponseEntity<ApiResponse<UserRole>> assingDefaultRole(@PathVariable String userId, @PathVariable String defaultRoleKey){
+    public ResponseEntity<ApiResponse<UserRole>> assingDefaultRole(@PathVariable String userId, @PathVariable String defaultRoleKey,
+                                                                   @RequestHeader(value = "secretKey", required = false) String secretKey){
+        // Misma validación que las demás rutas internas (ADR-015, S-14).
+        if (isInvalidSecret(secretKey)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Invalid secret key"));
+        }
+
         ApiResponse<UserRole> response = this.theSecurityGetwayService.assignDefaultRole(userId, defaultRoleKey);
 
         System.out.println(defaultRoleKey);
