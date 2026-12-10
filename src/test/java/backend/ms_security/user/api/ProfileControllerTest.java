@@ -2,7 +2,7 @@ package backend.ms_security.user.api;
 
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -65,7 +65,7 @@ class ProfileControllerTest {
     @Test
     @DisplayName("GET /api/profiles/user/{id} → 200 / 404")
     void buscarPorUsuario() throws Exception {
-        when(profileRepository.findProfileByUserID("u-1")).thenReturn(profile);
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.ofNullable(profile));
         mockMvc.perform(get("/api/profiles/user/u-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Perfil encontrado"));

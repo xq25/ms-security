@@ -4,13 +4,13 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.infrastructure.jwt.JwtService;
 import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -70,9 +70,9 @@ class ValidatorsServiceTest {
     @Test
     void permitido_devuelveSuccessConUsuarioYRoles() {
         tokenValido();
-        when(permissionRepository.getPermission("/api/patients/?", "GET")).thenReturn(permission);
-        when(userRoleRepository.getRolesByUser(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
-        when(rolePermissionRepository.getRolePermission("r-patient", "p-1")).thenReturn(new RolePermission());
+        when(permissionRepository.findByUrlAndMethod("/api/patients/?", "GET")).thenReturn(Optional.ofNullable(permission));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
+        when(rolePermissionRepository.findByRoleIdAndPermissionId("r-patient", "p-1")).thenReturn(Optional.ofNullable(new RolePermission()));
 
         AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/patients/12", "GET");
 
@@ -87,13 +87,13 @@ class ValidatorsServiceTest {
     void sinPermiso_devuelveDeniedPeroInformaUsuarioYRoles() {
         tokenValido();
         Role doctorRole = new Role("r-doctor", "Doctor", "Doctor");
-        when(permissionRepository.getPermission("/api/users", "GET")).thenReturn(permission);
-        when(userRoleRepository.getRolesByUser(USER_ID)).thenReturn(List.of(
+        when(permissionRepository.findByUrlAndMethod("/api/users", "GET")).thenReturn(Optional.ofNullable(permission));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(
                 new UserRole(user, patientRole),
                 new UserRole(user, doctorRole),
                 new UserRole(user, null) // DBRef roto: se ignora
         ));
-        when(rolePermissionRepository.getRolePermission(anyString(), anyString())).thenReturn(null);
+        when(rolePermissionRepository.findByRoleIdAndPermissionId(anyString(), anyString())).thenReturn(Optional.ofNullable(null));
 
         AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/users", "GET");
 
@@ -105,8 +105,8 @@ class ValidatorsServiceTest {
     @Test
     void permisoInexistente_devuelveDenied() {
         tokenValido();
-        when(permissionRepository.getPermission("/api/no-existe", "GET")).thenReturn(null);
-        when(userRoleRepository.getRolesByUser(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
+        when(permissionRepository.findByUrlAndMethod("/api/no-existe", "GET")).thenReturn(Optional.ofNullable(null));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
 
         AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/no-existe", "GET");
 
@@ -146,7 +146,7 @@ class ValidatorsServiceTest {
         private void evaluarYVerificar(String url, String permisoBuscado) {
             tokenValido();
             validatorsService.evaluateRolePermission(request, url, "GET");
-            verify(permissionRepository).getPermission(permisoBuscado, "GET");
+            verify(permissionRepository).findByUrlAndMethod(permisoBuscado, "GET");
         }
 
         @Test

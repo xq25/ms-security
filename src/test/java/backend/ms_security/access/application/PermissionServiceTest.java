@@ -3,8 +3,8 @@ package backend.ms_security.access.application;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,7 +67,7 @@ class PermissionServiceTest {
     @DisplayName("create rechaza un permiso con la misma URL y método")
     void createDuplicado() {
         Permission p = permission(null, "/api/users", "GET");
-        when(permissionRepository.getPermission("/api/users", "GET")).thenReturn(permission("p-1", "/api/users", "GET"));
+        when(permissionRepository.findByUrlAndMethod("/api/users", "GET")).thenReturn(Optional.ofNullable(permission("p-1", "/api/users", "GET")));
 
         assertConflict("El permiso con esas características ya existe", () -> permissionService.create(p));
         verify(permissionRepository, never()).save(any());
@@ -77,7 +77,7 @@ class PermissionServiceTest {
     @DisplayName("create guarda la URL tal cual llega (con ? para los ids)")
     void create() {
         Permission p = permission(null, "/api/users/?", "PUT");
-        when(permissionRepository.getPermission("/api/users/?", "PUT")).thenReturn(null);
+        when(permissionRepository.findByUrlAndMethod("/api/users/?", "PUT")).thenReturn(Optional.ofNullable(null));
         when(permissionRepository.save(p)).thenReturn(p);
 
         Permission response = permissionService.create(p);
@@ -95,7 +95,7 @@ class PermissionServiceTest {
 
         assertEquals("/api/roles", actual.getUrl());
         assertEquals("DELETE", actual.getMethodValue());
-        verify(permissionRepository, never()).getPermission(any(), any());
+        verify(permissionRepository, never()).findByUrlAndMethod(any(), any());
         verify(permissionRepository).save(actual);
     }
 
@@ -105,7 +105,7 @@ class PermissionServiceTest {
         Permission actual = permission("p-1", "/api/users", "GET");
         List<RolePermission> roles = List.of(new RolePermission(new Role(), actual));
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(actual));
-        when(rolePermissionRepository.getRolesByPermission("p-1")).thenReturn(roles);
+        when(rolePermissionRepository.findByPermissionId("p-1")).thenReturn(roles);
 
         assertDoesNotThrow(() -> permissionService.delete("p-1"));
         verify(rolePermissionRepository).deleteAll(roles);

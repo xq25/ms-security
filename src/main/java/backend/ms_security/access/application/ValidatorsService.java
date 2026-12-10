@@ -6,12 +6,12 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.infrastructure.jwt.JwtService;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
@@ -68,8 +68,8 @@ public class ValidatorsService {
         url = url.replaceAll("[0-9a-fA-F]{24}|\\d+", "?");
         log.debug("Validando permiso {} {}", method, url);
 
-        Permission thePermission = this.thePermissionRepository.getPermission(url, method);
-        List<UserRole> roles = this.theUserRoleRepository.getRolesByUser(theUser.getId());
+        Permission thePermission = this.thePermissionRepository.findByUrlAndMethod(url, method).orElse(null);
+        List<UserRole> roles = this.theUserRoleRepository.findByUserId(theUser.getId());
         List<String> roleNames = this.getRoleNames(roles);
 
         int i = 0;
@@ -79,7 +79,7 @@ public class ValidatorsService {
 
             if (theRole != null && thePermission != null) {
                 RolePermission theRolePermission = this.theRolePermissionRepository
-                        .getRolePermission(theRole.getId(), thePermission.getId());
+                        .findByRoleIdAndPermissionId(theRole.getId(), thePermission.getId()).orElse(null);
                 if (theRolePermission != null) {
                     log.debug("Permiso concedido");
                     return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames);

@@ -4,9 +4,9 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -77,8 +77,8 @@ class RoleServiceTest {
         List<UserRole> users = List.of(new UserRole(new User(), admin));
         List<RolePermission> permissions = List.of(new RolePermission(admin, new Permission()));
         when(roleRepository.findById("r-admin")).thenReturn(Optional.of(admin));
-        when(userRoleRepository.getUsersByRole("r-admin")).thenReturn(users);
-        when(rolePermissionRepository.getPermissionsByRole("r-admin")).thenReturn(permissions);
+        when(userRoleRepository.findByRoleId("r-admin")).thenReturn(users);
+        when(rolePermissionRepository.findByRoleId("r-admin")).thenReturn(permissions);
 
         assertDoesNotThrow(() -> roleService.delete("r-admin"));
         verify(userRoleRepository).deleteAll(users);

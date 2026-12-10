@@ -1,7 +1,7 @@
 package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -57,6 +57,6 @@ public class SessionService {
     }
 
     public boolean isTokenAlreadyUsed(String token) {
-        return this.theSessionRepository.findInvalidatedSessionByToken(token) != null;
+        return this.theSessionRepository.findInvalidatedByToken(token).isPresent();
     }
 }

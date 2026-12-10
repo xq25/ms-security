@@ -4,9 +4,9 @@ import backend.ms_security.access.application.RolePermissionService;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,7 +51,7 @@ class RolePermissionControllerTest {
     @Test
     @DisplayName("GET role/{id} y permission/{id} → 200, sin comprobar que existan")
     void consultas() throws Exception {
-        when(rolePermissionRepository.getPermissionsByRole("r-1")).thenReturn(List.of(new RolePermission(role, permission)));
+        when(rolePermissionRepository.findByRoleId("r-1")).thenReturn(List.of(new RolePermission(role, permission)));
         mockMvc.perform(get("/api/role-permission/role/r-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Permisos del rol obtenidos correctamente"))

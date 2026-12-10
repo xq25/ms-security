@@ -2,7 +2,7 @@ package backend.ms_security.auth.api;
 
 import backend.ms_security.auth.application.SessionService;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

@@ -1,17 +1,17 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -51,7 +51,7 @@ public class UserService {
     }
 
     public User findByEmail(String email) {
-        User theUser = this.theUserRepository.getUserByEmail(email);
+        User theUser = this.theUserRepository.findByEmail(email).orElse(null);
         if (theUser == null) throw new NotFoundException("Usuario no encontrado");
         return theUser;
     }
@@ -77,9 +77,9 @@ public class UserService {
         if (this.clasificatorService.existRelation(theUser.getId())) {
             throw new ConflictException("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema");
         }
-        Profile userProfile = this.theProfileRepository.findProfileByUserID(theUser.getId());
+        Profile userProfile = this.theProfileRepository.findByUserId(theUser.getId()).orElse(null);
         if (userProfile != null) this.theProfileRepository.delete(userProfile);
-        List<UserRole> roles = this.theUserRoleRepository.getRolesByUser(id);
+        List<UserRole> roles = this.theUserRoleRepository.findByUserId(id);
         if (roles != null && !roles.isEmpty()) this.theUserRoleRepository.deleteAll(roles);
         this.theUserRepository.delete(theUser);
     }

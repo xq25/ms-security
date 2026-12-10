@@ -2,10 +2,10 @@ package backend.ms_security.access.application;
 
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,8 +42,8 @@ class UserRoleServiceTest {
         when(userRepository.findById("x")).thenReturn(Optional.empty());
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
         when(roleRepository.findById("y")).thenReturn(Optional.empty());
-        when(userRoleRepository.getRolesByUser("u-1")).thenReturn(List.of(new UserRole(user, role)));
-        when(userRoleRepository.getUsersByRole("r-1")).thenReturn(List.of(new UserRole(user, role)));
+        when(userRoleRepository.findByUserId("u-1")).thenReturn(List.of(new UserRole(user, role)));
+        when(userRoleRepository.findByRoleId("r-1")).thenReturn(List.of(new UserRole(user, role)));
 
         assertEquals(1, userRoleService.getRolesByUser("u-1").size());
         assertNotFound("Usuario no encontrado", () -> userRoleService.getRolesByUser("x"));
@@ -56,7 +56,7 @@ class UserRoleServiceTest {
     void asigna() {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
-        when(userRoleRepository.getByUserIdAndRoleId("u-1", "r-1")).thenReturn(null);
+        when(userRoleRepository.findByUserIdAndRoleId("u-1", "r-1")).thenReturn(Optional.ofNullable(null));
         when(userRoleRepository.save(any(UserRole.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserRole response = userRoleService.addUserRole("u-1", "r-1");
@@ -72,7 +72,7 @@ class UserRoleServiceTest {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
         when(roleRepository.findById("y")).thenReturn(Optional.empty());
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
-        when(userRoleRepository.getByUserIdAndRoleId("u-1", "r-1")).thenReturn(new UserRole(user, role));
+        when(userRoleRepository.findByUserIdAndRoleId("u-1", "r-1")).thenReturn(Optional.ofNullable(new UserRole(user, role)));
 
         assertNotFound("Usuario no encontrado con ID: x", () -> userRoleService.addUserRole("x", "r-1"));
         assertNotFound("Rol no encontrado con ID: y", () -> userRoleService.addUserRole("u-1", "y"));

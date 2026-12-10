@@ -3,9 +3,9 @@ package backend.ms_security.access.application;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -52,8 +52,8 @@ public class RoleService {
     public void delete(String id) {
         Role theRole = this.theRoleRepository.findById(id).orElse(null);
         if (theRole == null) throw new NotFoundException("Rol no encontrado");
-        List<UserRole> users = this.theUserRoleRepository.getUsersByRole(theRole.getId());
-        List<RolePermission> permissions = this.theRolePermissionRepository.getPermissionsByRole(theRole.getId());
+        List<UserRole> users = this.theUserRoleRepository.findByRoleId(theRole.getId());
+        List<RolePermission> permissions = this.theRolePermissionRepository.findByRoleId(theRole.getId());
         if (users != null && !users.isEmpty()) this.theUserRoleRepository.deleteAll(users);
         if (permissions != null && !permissions.isEmpty()) this.theRolePermissionRepository.deleteAll(permissions);
         this.theRoleRepository.delete(theRole);

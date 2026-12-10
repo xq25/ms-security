@@ -1,7 +1,7 @@
 package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -108,8 +108,8 @@ class SessionServiceTest {
     @Test
     @DisplayName("isTokenAlreadyUsed solo encuentra el token en sesiones inactivas")
     void tokenUsado() {
-        when(sessionRepository.findInvalidatedSessionByToken("usado")).thenReturn(session());
-        when(sessionRepository.findInvalidatedSessionByToken("nuevo")).thenReturn(null);
+        when(sessionRepository.findInvalidatedByToken("usado")).thenReturn(Optional.ofNullable(session()));
+        when(sessionRepository.findInvalidatedByToken("nuevo")).thenReturn(Optional.ofNullable(null));
 
         assertTrue(sessionService.isTokenAlreadyUsed("usado"));
         assertFalse(sessionService.isTokenAlreadyUsed("nuevo"));
