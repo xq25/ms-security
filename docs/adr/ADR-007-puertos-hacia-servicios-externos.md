@@ -31,6 +31,11 @@ Los servicios usan directamente JJWT (`JwtService`), Firebase Admin (`FirebaseAu
   - **El servicio externo no está disponible** (red, error HTTP, respuesta ilegible): `ExternalServiceException` → **503**.
   - **El servicio responde que no** (captcha inválido, token de Firebase inválido): excepción de dominio → **400** o **401**, según el caso.
 - La traducción a HTTP se hace una sola vez, en `shared/GlobalExceptionHandler`, con `ApiResponse`.
+- **Reglas de ms-notifications** (decisión del 2026-12-09). Del envío de correo dependen el segundo factor y la recuperación de contraseña:
+  - **Login (código 2FA):** si el correo no se puede enviar, responde **503** y la sesión pendiente que se creó queda invalidada. Hoy responde `200` y el usuario espera un código que nunca llega.
+  - **Recuperar contraseña:** responde **siempre** el mismo `200` genérico, aunque el envío falle. Solo se envía si el correo existe, así que un `503` revelaría qué correos están registrados (enumeración de cuentas). El fallo solo se registra en el log.
+  - **Correo de bienvenida del registro:** su fallo no hace fallar el registro; solo se registra.
+- **Momento del cambio:** estas reglas, junto con captcha, Firebase y ms-clasificator, se aplican en la rama `fix/servicios-externos-503`, justo después de la fase 3. La fase 3 mantiene el comportamiento actual.
 - **Regla de borrado de usuario:** si ms-clasificator no responde a `exist-relation`, el borrado **falla** (503). No se borra un usuario sin saber si tiene relación clínica.
 - Donde este contrato cambia el comportamiento actual, el cambio se aplica en una rama `fix/` con su prueba de caracterización modificada ([ADR-005](ADR-005-estrategia-de-pruebas.md)), no dentro del refactor.
 
