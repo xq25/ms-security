@@ -21,7 +21,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor` | S-14 | Adelantada | Corregido (`fix/assign-role-secret-key`) |
 | 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
 | 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
-| 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda para la fase 3 |
+| 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda como mejora futura (sección 10) |
 | 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
 | 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
@@ -341,7 +341,7 @@ Objetivo: poder levantar una base nueva (o migrar la configuración inicial) sin
 | **Pertenencia del dato** (servicios) | `OwnershipPolicy` en ms-security; `AccessPolicy` en ms-clasificator; recurso ajeno = no encontrado | P-1, P-3, P-6 |
 | **Datos** | Hash de contraseña con sal y factor de costo; comparación en tiempo constante; DTOs sin contraseña ni tokens ni códigos | S-6, P-2, S-9 |
 | **Entre servicios** | `secretKey` desde secreto, comparado en tiempo constante; endpoints internos fuera del alcance del front (nginx no los publica) | S-10 |
-| **Registro y auditoría** | Logger sin secretos; registrar inicio de sesión, fallos, cambios de contraseña, asignación de roles y permisos (quién, cuándo, sobre quién) | S-8 |
+| **Registro y auditoría** | Logger sin secretos. Registrar inicio de sesión, fallos, cambios de contraseña, asignación de roles y permisos (quién, cuándo, sobre quién) queda como mejora futura (sección 10) | S-8 |
 | **Secretos y configuración** | Credenciales de Atlas rotadas en el despliegue (ya planeado); `application.properties` fuera del repo (ya); valores por defecto inseguros eliminados de los archivos versionados | — |
 
 ---
@@ -441,7 +441,7 @@ Cada fase es una o varias ramas con PR (base: la rama de integración, D-8). Nin
 | 0 | ADR 001–007 (proceso y arquitectura) y este plan | docs |
 | 1 | Pruebas de caracterización de los servicios y del interceptor (fijan el comportamiento actual; hallazgos marcados `BUG CONOCIDO`); confirmar con pruebas los hallazgos "a confirmar"; pruebas de contrato de las rutas que usa ms-clasificator (7.1) | test |
 | 2 | Paquetes por feature, `GlobalExceptionHandler`, inyección por constructor, logger sin secretos (S-8). Los DTOs pasan a la fase 4 (ADR-009) | refactor |
-| 3 | Puertos de persistencia y de servicios externos (DIP); división de `SecurityService` (SRP); auditoría de S-8 (ADR-015) | refactor |
+| 3 | Puertos de persistencia y de servicios externos (DIP); división de `SecurityService` (SRP) | refactor |
 | 4 | Pertenencia y contraseña (sección 4.1, ADR-008/009) + cambio del front | fix |
 | 5 | Autenticación: S-1, S-2, S-3, S-4, S-5, S-6, S-7 (cada uno con su ADR) | fix |
 | 6 | Permisos: D-5, script de inicialización, exportar y conciliar Atlas, asignar la matriz | feat |
@@ -456,3 +456,11 @@ Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse ju
 - Pruebas que muestran que un usuario no puede leer ni modificar el usuario, el perfil ni la foto de otro, y que un administrador sí.
 - Base nueva levantada solo con el script de inicialización y funcionando con el front y ms-clasificator.
 - Cada decisión de este documento tiene su ADR `Aceptado`.
+
+## 10. Mejoras futuras
+
+Fuera del alcance de este refactor. Se retoman con su propio ADR o actualizando el que se indica.
+
+| Mejora | Origen | Por qué se aplaza | Opciones si se retoma |
+|---|---|---|---|
+| Auditoría de eventos de seguridad: inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos (quién, cuándo, sobre quién, resultado) | S-8, [ADR-015](../adr/ADR-015-endurecimiento.md) | Decisión del 2026-12-09: el registro sin secretos cubre la necesidad actual y no se quiere un sistema de trazabilidad en este proyecto | Un puerto `AuditTrail` con uno de estos adaptadores: logger `AUDIT` a un archivo `audit.log` con rotación y volumen en el `docker-compose.yml`, o colección `auditLog` en Mongo con índice TTL y acceso restringido |

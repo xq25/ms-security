@@ -2,8 +2,8 @@ package backend.ms_security.access.api;
 
 import backend.ms_security.access.application.PermissionService;
 import backend.ms_security.access.domain.Permission;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -84,7 +84,7 @@ class PermissionControllerTest {
     @Test
     @DisplayName("POST /api/permissions → 409 si ya existe la misma url y método")
     void crearDuplicado() throws Exception {
-        when(permissionRepository.getPermission("/api/roles", "GET")).thenReturn(permission);
+        when(permissionRepository.findByUrlAndMethod("/api/roles", "GET")).thenReturn(Optional.ofNullable(permission));
         mockMvc.perform(post("/api/permissions").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))

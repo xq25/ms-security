@@ -2,8 +2,8 @@ package backend.ms_security.access.application;
 
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.RolePermission;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -33,7 +33,7 @@ public class PermissionService {
     }
 
     public Permission create(Permission newPermission) {
-        Permission existing = this.thePermissionRepository.getPermission(newPermission.getUrl(), newPermission.getMethodValue());
+        Permission existing = this.thePermissionRepository.findByUrlAndMethod(newPermission.getUrl(), newPermission.getMethodValue()).orElse(null);
         if (existing != null) throw new ConflictException("El permiso con esas características ya existe");
         return this.thePermissionRepository.save(newPermission);
     }
@@ -51,7 +51,7 @@ public class PermissionService {
     public void delete(String id) {
         Permission thePermission = this.thePermissionRepository.findById(id).orElse(null);
         if (thePermission == null) throw new NotFoundException("Permiso no encontrado");
-        List<RolePermission> roles = this.theRolePermissionRepository.getRolesByPermission(thePermission.getId());
+        List<RolePermission> roles = this.theRolePermissionRepository.findByPermissionId(thePermission.getId());
         if (roles != null && !roles.isEmpty()) this.theRolePermissionRepository.deleteAll(roles);
         this.thePermissionRepository.delete(thePermission);
     }

@@ -2,11 +2,11 @@ package backend.ms_security.access.application;
 
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -29,13 +29,13 @@ public class UserRoleService {
     public List<UserRole> getRolesByUser(String user_id) {
         User theUser = this.theUserRepository.findById(user_id).orElse(null);
         if (theUser == null) throw new NotFoundException("Usuario no encontrado");
-        return this.theUserRoleRepository.getRolesByUser(user_id);
+        return this.theUserRoleRepository.findByUserId(user_id);
     }
 
     public List<UserRole> getUsersByRole(String role_id) {
         Role theRole = this.theRoleRepository.findById(role_id).orElse(null);
         if (theRole == null) throw new NotFoundException("Rol no encontrado");
-        return this.theUserRoleRepository.getUsersByRole(role_id);
+        return this.theUserRoleRepository.findByRoleId(role_id);
     }
 
     public UserRole addUserRole(String userId, String roleId) {
@@ -49,7 +49,7 @@ public class UserRoleService {
             throw new NotFoundException("Rol no encontrado con ID: " + roleId);
         }
 
-        UserRole sameUserRole = this.theUserRoleRepository.getByUserIdAndRoleId(userId, roleId);
+        UserRole sameUserRole = this.theUserRoleRepository.findByUserIdAndRoleId(userId, roleId).orElse(null);
         if(sameUserRole != null){
             // BUG CONOCIDO B-4: es un conflicto (409), pero hoy responde 404. Se mantiene hasta decidir el cambio.
             throw new NotFoundException("El usuario ya tiene asignado este rol");

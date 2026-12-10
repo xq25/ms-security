@@ -3,9 +3,9 @@ package backend.ms_security.access.application;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
-import backend.ms_security.access.infrastructure.persistence.PermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RolePermissionRepository;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
+import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,8 +39,8 @@ class RolePermissionServiceTest {
     @DisplayName("consultas por rol y por permiso")
     void consultas() {
         List<RolePermission> list = List.of(new RolePermission(role, permission));
-        when(rolePermissionRepository.getPermissionsByRole("r-1")).thenReturn(list);
-        when(rolePermissionRepository.getRolesByPermission("p-1")).thenReturn(list);
+        when(rolePermissionRepository.findByRoleId("r-1")).thenReturn(list);
+        when(rolePermissionRepository.findByPermissionId("p-1")).thenReturn(list);
 
         assertDoesNotThrow(() -> rolePermissionService.getPermissionsByRole("r-1"));
         assertDoesNotThrow(() -> rolePermissionService.getRolesByPermission("p-1"));
@@ -56,7 +56,7 @@ class RolePermissionServiceTest {
         RolePermission response = rolePermissionService.addRolePermission("r-1", "p-1");
 
         assertSame(role, response.getRole());
-        verify(rolePermissionRepository, never()).getRolePermission(any(), any());
+        verify(rolePermissionRepository, never()).findByRoleIdAndPermissionId(any(), any());
     }
 
     @Test

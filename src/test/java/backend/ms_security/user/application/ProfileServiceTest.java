@@ -2,7 +2,7 @@ package backend.ms_security.user.application;
 
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,7 +47,7 @@ class ProfileServiceTest {
     @DisplayName("BUG CONOCIDO P-3: findById y findProfileByUser devuelven el perfil de cualquier usuario")
     void consultasSinDueno() {
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile()));
-        when(profileRepository.findProfileByUserID("u-1")).thenReturn(profile());
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.ofNullable(profile()));
 
         assertDoesNotThrow(() -> profileService.findById("pr-1"));
         assertEquals("u-1", profileService.findProfileByUser("u-1").getUser().getId());
@@ -57,7 +57,7 @@ class ProfileServiceTest {
     @DisplayName("no encontrado: mensajes de error")
     void noEncontrado() {
         when(profileRepository.findById("x")).thenReturn(Optional.empty());
-        when(profileRepository.findProfileByUserID("x")).thenReturn(null);
+        when(profileRepository.findByUserId("x")).thenReturn(Optional.ofNullable(null));
 
         assertNotFound("Perfil no encontrado", () -> profileService.findById("x"));
         assertNotFound("Perfil no encontrado para ese usuario", () -> profileService.findProfileByUser("x"));

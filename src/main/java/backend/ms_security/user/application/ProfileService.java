@@ -2,7 +2,7 @@ package backend.ms_security.user.application;
 
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.Profile;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -27,7 +27,7 @@ public class ProfileService {
     }
 
     public Profile findProfileByUser(String user_id) {
-        Profile profile = this.theProfileRepository.findProfileByUserID(user_id);
+        Profile profile = this.theProfileRepository.findByUserId(user_id).orElse(null);
         if (profile == null) throw new NotFoundException("Perfil no encontrado para ese usuario");
         return profile;
     }

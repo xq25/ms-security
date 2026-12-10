@@ -6,13 +6,14 @@ import org.springframework.data.mongodb.repository.Query;
 
 import java.util.List;
 
-public interface UserRoleRepository extends MongoRepository<UserRole, String> {
+interface UserRoleMongoRepository extends MongoRepository<UserRole, String> {
+
     @Query("{ 'user.$id' : ObjectId(?0) }")
-    List<UserRole> getRolesByUser(String user_id);
+    List<UserRole> getRolesByUser(String userId);
 
     @Query("{ 'role.$id' : ObjectId(?0) }")
-    List<UserRole> getUsersByRole(String role_id);
+    List<UserRole> getUsersByRole(String roleId);
 
     @Query("{'user.$id': ObjectId(?0), 'role.$id': ObjectId(?1)}")
-    UserRole getByUserIdAndRoleId(String userId, String roleId );
+    UserRole getByUserIdAndRoleId(String userId, String roleId);
 }

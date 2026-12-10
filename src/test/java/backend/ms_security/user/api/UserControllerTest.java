@@ -1,15 +1,15 @@
 package backend.ms_security.user.api;
 
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -84,7 +84,7 @@ class UserControllerTest {
     @Test
     @DisplayName("GET /api/users/email/{email} → 200 / 404")
     void buscarPorEmail() throws Exception {
-        when(userRepository.getUserByEmail("ana@test.local")).thenReturn(user);
+        when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.ofNullable(user));
         mockMvc.perform(get("/api/users/email/ana@test.local"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Usuario encontrado"));

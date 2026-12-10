@@ -2,15 +2,15 @@ package backend.ms_security.user.application;
 
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
-import backend.ms_security.auth.infrastructure.persistence.SessionRepository;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.ProfileRepository;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.ProfileRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -89,8 +89,8 @@ class UserServiceTest {
         @Test
         @DisplayName("findByEmail encuentra o responde \"Usuario no encontrado\"")
         void findByEmail() {
-            when(userRepository.getUserByEmail("ana@test.local")).thenReturn(stored);
-            when(userRepository.getUserByEmail("otro@test.local")).thenReturn(null);
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.ofNullable(stored));
+            when(userRepository.findByEmail("otro@test.local")).thenReturn(Optional.ofNullable(null));
 
             assertSame(stored, userService.findByEmail("ana@test.local"));
             assertNotFound("Usuario no encontrado", () -> userService.findByEmail("otro@test.local"));
@@ -190,8 +190,8 @@ class UserServiceTest {
             List<UserRole> roles = List.of(new UserRole(stored, new Role("r-1", "Patient", "")));
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(clasificatorService.existRelation(USER_ID)).thenReturn(false);
-            when(profileRepository.findProfileByUserID(USER_ID)).thenReturn(profile);
-            when(userRoleRepository.getRolesByUser(USER_ID)).thenReturn(roles);
+            when(profileRepository.findByUserId(USER_ID)).thenReturn(Optional.ofNullable(profile));
+            when(userRoleRepository.findByUserId(USER_ID)).thenReturn(roles);
 
             assertDoesNotThrow(() -> userService.delete(USER_ID));
             verify(profileRepository).delete(profile);

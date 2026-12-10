@@ -10,11 +10,10 @@
 ### S-8. Registro sin secretos y auditoría
 - Se elimina `System.out`; se usa el logger con niveles.
 - Nunca se registran tokens, códigos 2FA, contraseñas ni la cabecera `Authorization`.
-- Se registran (quién, cuándo, sobre quién, resultado): inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos.
 - Los correos se registran enmascarados (`a***@dominio.com`).
 - **Por etapas** (decisión del 2026-12-08):
   - **Fase 2** (`fix/logger-sin-secretos`): registro sin secretos.
-  - **Fase 3**: la auditoría, porque hoy los servicios no conocen al usuario que actúa (solo el interceptor) y hace falta al dividir los servicios.
+  - **Mejora futura** (fuera del alcance de este refactor, decisión del 2026-12-09): la auditoría de eventos de seguridad (quién, cuándo, sobre quién, resultado): inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos. Queda abierto dónde se guardaría: un archivo `audit.log` con volumen en el despliegue o una colección `auditLog` en Mongo con TTL. Ver [plan, sección 10](../refactor/PLAN-REFACTOR.md).
 
 ### S-9. Sesiones sin secretos
 - `GET /api/sessions` y `GET /api/sessions/{id}` responden un DTO sin token ni código 2FA.
@@ -35,7 +34,7 @@
 
 ## Alternativas consideradas
 - **Limitador dentro de la aplicación con una librería (Bucket4j o similar).** Requiere aprobar una dependencia y no protege si hay varias instancias sin almacenamiento compartido. nginx cubre el caso sin dependencias.
-- **Colección de auditoría en Mongo.** Se deja para más adelante; el logger cubre la necesidad actual.
+- **Auditoría en este refactor** (logger `AUDIT` a un archivo con volumen, o colección `auditLog` en Mongo). Se aplaza como mejora futura: el registro sin secretos cubre la necesidad actual y no se quiere un sistema de trazabilidad en este proyecto.
 
 ## Consecuencias
 - La configuración de nginx del despliegue forma parte del cambio.

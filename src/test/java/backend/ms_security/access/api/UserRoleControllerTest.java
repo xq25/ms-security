@@ -3,10 +3,10 @@ package backend.ms_security.access.api;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.access.infrastructure.persistence.RoleRepository;
-import backend.ms_security.access.infrastructure.persistence.UserRoleRepository;
+import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.infrastructure.persistence.UserRepository;
+import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,7 +50,7 @@ class UserRoleControllerTest {
     @DisplayName("GET user/{id} → 200 / 404")
     void rolesDelUsuario() throws Exception {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
-        when(userRoleRepository.getRolesByUser("u-1")).thenReturn(List.of(new UserRole(user, role)));
+        when(userRoleRepository.findByUserId("u-1")).thenReturn(List.of(new UserRole(user, role)));
         mockMvc.perform(get("/api/user-role/user/u-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Roles del usuario obtenidos correctamente"))
@@ -101,7 +101,7 @@ class UserRoleControllerTest {
     void asignarDuplicado() throws Exception {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
-        when(userRoleRepository.getByUserIdAndRoleId("u-1", "r-1")).thenReturn(new UserRole(user, role));
+        when(userRoleRepository.findByUserIdAndRoleId("u-1", "r-1")).thenReturn(Optional.ofNullable(new UserRole(user, role)));
         mockMvc.perform(post("/api/user-role/user/u-1/role/r-1"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
