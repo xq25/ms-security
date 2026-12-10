@@ -1,36 +1,38 @@
 package backend.ms_security.user.infrastructure.storage;
 
+import backend.ms_security.user.application.port.out.PhotoUpload;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Caracterización de LocalPhotoStorageService (ADR-005), sobre una carpeta temporal.
+ * Caracterización de LocalPhotoStorage (ADR-005), sobre una carpeta temporal.
  */
-class LocalPhotoStorageServiceTest {
+class LocalPhotoStorageTest {
 
     @TempDir Path tempDir;
 
     private Path storage;
-    private LocalPhotoStorageService service;
+    private LocalPhotoStorage service;
 
     @BeforeEach
     void setUp() {
         storage = tempDir.resolve("photos");
-        service = new LocalPhotoStorageService(storage.toString(), "http://localhost:8080");
+        service = new LocalPhotoStorage(storage.toString(), "http://localhost:8080");
     }
 
     @Test
     @DisplayName("store crea la carpeta, guarda {uuid}_{nombre} y devuelve {baseUrl}/photos/{archivo}")
     void store() throws Exception {
-        String url = service.store(new MockMultipartFile("file", "a.png", "image/png", new byte[]{1, 2, 3}));
+        String url = service.store(new PhotoUpload("a.png", "image/png", 3,
+                () -> new ByteArrayInputStream(new byte[]{1, 2, 3})));
 
         assertTrue(url.startsWith("http://localhost:8080/photos/"));
         assertTrue(url.endsWith("_a.png"));

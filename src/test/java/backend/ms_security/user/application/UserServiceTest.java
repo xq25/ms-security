@@ -4,11 +4,11 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
+import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
-import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
+import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
 import backend.ms_security.user.application.port.out.ProfileRepository;
 import backend.ms_security.user.application.port.out.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Caracterización de UserService (ADR-005). Usa el EncryptionService real.
+ * Caracterización de UserService (ADR-005). Usa el Sha256PasswordHasher real.
  */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -42,8 +42,8 @@ class UserServiceTest {
     @Mock private ProfileRepository profileRepository;
     @Mock private SessionRepository sessionRepository;
     @Mock private UserRoleRepository userRoleRepository;
-    @Spy  private EncryptionService encryptionService = new EncryptionService();
-    @Mock private ClasificatorService clasificatorService;
+    @Spy  private Sha256PasswordHasher passwordHasher = new Sha256PasswordHasher();
+    @Mock private ClinicalRelationChecker clinicalRelationChecker;
 
     @InjectMocks private UserService userService;
 
@@ -51,7 +51,7 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        stored = new User(USER_ID, "Ana", "ana@test.local", encryptionService.convertSHA256("Clave123"));
+        stored = new User(USER_ID, "Ana", "ana@test.local", passwordHasher.hash("Clave123"));
     }
 
     @Nested
@@ -147,7 +147,7 @@ class UserServiceTest {
             User result = userService.update(USER_ID, new User(null, "Ana", "ana@test.local", hashActual));
 
             assertNotEquals(hashActual, result.getPassword());
-            assertEquals(encryptionService.convertSHA256(hashActual), result.getPassword());
+            assertEquals(passwordHasher.hash(hashActual), result.getPassword());
         }
 
         @Test
@@ -189,7 +189,7 @@ class UserServiceTest {
             Profile profile = new Profile("pr-1", null, null);
             List<UserRole> roles = List.of(new UserRole(stored, new Role("r-1", "Patient", "")));
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            when(clasificatorService.existRelation(USER_ID)).thenReturn(false);
+            when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(false);
             when(profileRepository.findByUserId(USER_ID)).thenReturn(Optional.ofNullable(profile));
             when(userRoleRepository.findByUserId(USER_ID)).thenReturn(roles);
 
@@ -203,7 +203,7 @@ class UserServiceTest {
         @DisplayName("no borra las sesiones del usuario")
         void noBorraSesiones() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            when(clasificatorService.existRelation(USER_ID)).thenReturn(false);
+            when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(false);
 
             userService.delete(USER_ID);
 
@@ -214,7 +214,7 @@ class UserServiceTest {
         @DisplayName("con relación clínica responde error y no borra nada")
         void conRelacion() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            when(clasificatorService.existRelation(USER_ID)).thenReturn(true);
+            when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(true);
 
             assertConflict("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema", () -> userService.delete(USER_ID));
             verify(userRepository, never()).delete(any());
@@ -227,7 +227,7 @@ class UserServiceTest {
             when(userRepository.findById("x")).thenReturn(Optional.empty());
 
             assertNotFound("Usuario no encontrado", () -> userService.delete("x"));
-            verifyNoInteractions(clasificatorService);
+            verifyNoInteractions(clinicalRelationChecker);
         }
     }
 

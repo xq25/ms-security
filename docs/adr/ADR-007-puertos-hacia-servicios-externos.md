@@ -13,12 +13,13 @@ Los servicios usan directamente JJWT (`JwtService`), Firebase Admin (`FirebaseAu
 ### 1. Puertos
 | Puerto (`application/port/out`) | Feature | Adaptador (`infrastructure/...`) | Reemplaza a |
 |---|---|---|---|
-| `TokenIssuer` / `TokenVerifier` | `auth` | `jwt/JjwtTokenAdapter` | `JwtService` |
-| `PasswordHasher` | `auth` | `crypto/Pbkdf2PasswordHasher` ([ADR-012](ADR-012-hash-de-contrasenas.md)) | `EncryptionService` |
+| `TokenIssuer` / `TokenVerifier` | `auth` | `jwt/JjwtTokenAdapter` (una sola clase implementa los dos: comparten la clave de firma) | `JwtService` |
+| `SecondFactorCodeGenerator` | `auth` | `crypto/SecureRandomCodeGenerator` | `JwtService.generateCode2FA` |
+| `PasswordHasher` (`hash`, `matches`) | `auth` | `crypto/Sha256PasswordHasher` en la fase 3; `crypto/Pbkdf2PasswordHasher` en la fase 5 ([ADR-012](ADR-012-hash-de-contrasenas.md)) | `EncryptionService` |
 | `ExternalIdentityVerifier` | `auth` | `firebase/FirebaseIdentityVerifier` | `FirebaseAuthService` |
 | `NotificationSender` | `auth` | `http/MsNotificationsSender` | `NotificationService` |
 | `CaptchaVerifier` | `auth` | `http/RecaptchaVerifier` | `CaptchaService` |
-| `PhotoStorage` | `user` | `storage/LocalPhotoStorage` | `PhotoStorageService` |
+| `PhotoStorage` (recibe `PhotoUpload`, tipo propio) | `user` | `storage/LocalPhotoStorage` | `PhotoStorageService` |
 | `ClinicalRelationChecker` | `user` | `http/MsClasificatorClient` (en `integration`) | `ClasificatorService` |
 | `CurrentActor` | `access` | `platform/security/RequestCurrentActor` | `ValidatorsService.getUser(request)` |
 

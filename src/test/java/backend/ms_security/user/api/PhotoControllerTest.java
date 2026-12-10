@@ -1,15 +1,18 @@
 package backend.ms_security.user.api;
 
 import backend.ms_security.user.application.PhotoService;
-import backend.ms_security.user.application.port.out.PhotoStorageService;
+import backend.ms_security.user.application.port.out.PhotoStorage;
+import backend.ms_security.user.application.port.out.PhotoUpload;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,23 +28,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class PhotoControllerTest {
 
-    private PhotoStorageService storage;
+    private PhotoStorage storage;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        storage = mock(PhotoStorageService.class);
+        storage = mock(PhotoStorage.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new PhotoController(new PhotoService(storage))).build();
     }
 
     @Test
-    @DisplayName("POST /upload con una imagen → 200 {url}")
+    @DisplayName("POST /upload con una imagen → 200 {url}; el almacenamiento recibe nombre, tipo y contenido")
     void subir() throws Exception {
         when(storage.store(any())).thenReturn("http://localhost:8080/photos/a.png");
         MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[]{1, 2, 3});
         mockMvc.perform(multipart("/api/photos/upload").file(file))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.url").value("http://localhost:8080/photos/a.png"));
+
+        ArgumentCaptor<PhotoUpload> captor = ArgumentCaptor.forClass(PhotoUpload.class);
+        verify(storage).store(captor.capture());
+        PhotoUpload stored = captor.getValue();
+        assertEquals("a.png", stored.originalFilename());
+        assertEquals("image/png", stored.contentType());
+        assertEquals(3, stored.size());
+        try (var in = stored.content().open()) {
+            assertArrayEquals(new byte[]{1, 2, 3}, in.readAllBytes());
+        }
     }
 
     @Test

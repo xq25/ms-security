@@ -21,18 +21,18 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
  * Contrato de la llamada saliente hacia ms-clasificator: GET {clasificator.url}/exist-relation/{userId}
  * (plan, 7.1; ADR-005, punto 3).
  */
-class ClasificatorServiceTest {
+class MsClasificatorClientTest {
 
     private static final String BASE_URL = "http://ms-clasificator:8081/api/public/internal";
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
     private static final String URL = BASE_URL + "/exist-relation/" + USER_ID;
 
-    private ClasificatorService service;
+    private MsClasificatorClient service;
     private MockRestServiceServer server;
 
     @BeforeEach
     void setUp() {
-        service = new ClasificatorService(BASE_URL);
+        service = new MsClasificatorClient(BASE_URL);
         RestTemplate restTemplate = (RestTemplate) ReflectionTestUtils.getField(service, "restTemplate");
         server = MockRestServiceServer.bindTo(restTemplate).build();
     }
@@ -48,7 +48,7 @@ class ClasificatorServiceTest {
                     .andExpect(method(HttpMethod.GET))
                     .andRespond(withSuccess("true", MediaType.APPLICATION_JSON));
 
-            assertTrue(service.existRelation(USER_ID));
+            assertTrue(service.hasClinicalRelation(USER_ID));
             server.verify();
         }
 
@@ -57,7 +57,7 @@ class ClasificatorServiceTest {
         void sinRelacion() {
             server.expect(requestTo(URL)).andRespond(withSuccess("false", MediaType.APPLICATION_JSON));
 
-            assertFalse(service.existRelation(USER_ID));
+            assertFalse(service.hasClinicalRelation(USER_ID));
             server.verify();
         }
 
@@ -66,7 +66,7 @@ class ClasificatorServiceTest {
         void falloDevuelveFalse() {
             server.expect(requestTo(URL)).andRespond(withServerError());
 
-            assertFalse(service.existRelation(USER_ID));
+            assertFalse(service.hasClinicalRelation(USER_ID));
             server.verify();
         }
     }

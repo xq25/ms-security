@@ -2,12 +2,12 @@ package backend.ms_security.user.api;
 
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
+import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
-import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
+import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
 import backend.ms_security.user.application.port.out.ProfileRepository;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
@@ -38,7 +38,7 @@ class UserControllerTest {
     private UserRepository userRepository;
     private ProfileRepository profileRepository;
     private SessionRepository sessionRepository;
-    private ClasificatorService clasificatorService;
+    private ClinicalRelationChecker clinicalRelationChecker;
     private MockMvc mockMvc;
     private final User user = new User("u-1", "Ana", "ana@test.local", "hash");
 
@@ -47,10 +47,10 @@ class UserControllerTest {
         userRepository = mock(UserRepository.class);
         profileRepository = mock(ProfileRepository.class);
         sessionRepository = mock(SessionRepository.class);
-        clasificatorService = mock(ClasificatorService.class);
+        clinicalRelationChecker = mock(ClinicalRelationChecker.class);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         UserService service = new UserService(userRepository, profileRepository, sessionRepository,
-                mock(UserRoleRepository.class), new EncryptionService(), clasificatorService);
+                mock(UserRoleRepository.class), new Sha256PasswordHasher(), clinicalRelationChecker);
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
@@ -100,7 +100,7 @@ class UserControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Usuario creado correctamente"))
-                .andExpect(jsonPath("$.data.password").value(new EncryptionService().convertSHA256("Clave123")));
+                .andExpect(jsonPath("$.data.password").value(new Sha256PasswordHasher().hash("Clave123")));
     }
 
     @Test
@@ -132,7 +132,7 @@ class UserControllerTest {
     @DisplayName("DELETE /api/users/{id} → 409 si tiene Doctor o Paciente en ms-clasificator")
     void borrarConRelacion() throws Exception {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
-        when(clasificatorService.existRelation("u-1")).thenReturn(true);
+        when(clinicalRelationChecker.hasClinicalRelation("u-1")).thenReturn(true);
         mockMvc.perform(delete("/api/users/u-1"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))

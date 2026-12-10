@@ -41,7 +41,7 @@ class SecurityControllerAuthorizeTest {
     @BeforeEach
     void setUp() {
         validatorsService = mock(ValidatorsService.class);
-        SecurityService securityService = new SecurityService(null, null, null, null, null, null, null, null,
+        SecurityService securityService = new SecurityService(null, null, null, null, null, null, null, null, null, null,
                 validatorsService, null, null, null, null);
         SecurityController controller = new SecurityController(securityService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();

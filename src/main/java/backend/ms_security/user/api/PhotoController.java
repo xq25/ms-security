@@ -1,6 +1,7 @@
 package backend.ms_security.user.api;
 
 import backend.ms_security.user.application.PhotoService;
+import backend.ms_security.user.application.port.out.PhotoUpload;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,7 +20,9 @@ public class PhotoController {
 
     @PostMapping("/upload")
     public ResponseEntity<?> uploadPhoto(@RequestParam("file") MultipartFile file) {
-        String url = photoService.uploadPhoto(file);
+        PhotoUpload photo = new PhotoUpload(file.getOriginalFilename(), file.getContentType(), file.getSize(),
+                file::getInputStream);
+        String url = photoService.uploadPhoto(photo);
         return ResponseEntity.ok(Map.of("url", url));
     }
 

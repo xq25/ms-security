@@ -11,11 +11,14 @@ import backend.ms_security.access.application.ValidatorsService;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.captcha.CaptchaService;
-import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
-import backend.ms_security.auth.infrastructure.firebase.FirebaseAuthService;
-import backend.ms_security.auth.infrastructure.jwt.JwtService;
-import backend.ms_security.auth.infrastructure.notification.NotificationService;
+import backend.ms_security.auth.application.port.out.CaptchaVerifier;
+import backend.ms_security.auth.application.port.out.ExternalIdentity;
+import backend.ms_security.auth.application.port.out.ExternalIdentityVerifier;
+import backend.ms_security.auth.application.port.out.NotificationSender;
+import backend.ms_security.auth.application.port.out.PasswordHasher;
+import backend.ms_security.auth.application.port.out.SecondFactorCodeGenerator;
+import backend.ms_security.auth.application.port.out.TokenIssuer;
+import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.shared.domain.exception.DomainException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
@@ -30,8 +33,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.google.firebase.auth.FirebaseToken;
-
 @Service
 public class SecurityService {
 
@@ -39,19 +40,23 @@ public class SecurityService {
 
     private final UserService theUserService;
 
-    private final EncryptionService theEncryptionService;
+    private final PasswordHasher passwordHasher;
 
-    private final JwtService theJwtService;
+    private final TokenIssuer tokenIssuer;
+
+    private final TokenVerifier tokenVerifier;
+
+    private final SecondFactorCodeGenerator codeGenerator;
 
     private final SessionService theSessionService;
 
-    private final FirebaseAuthService theFirebaseAuthService;
+    private final ExternalIdentityVerifier identityVerifier;
 
-    private final CaptchaService theCaptchaService;
+    private final CaptchaVerifier captchaVerifier;
 
     private final ProfileService theProfileService;
 
-    private final NotificationService theNotificationService;
+    private final NotificationSender notificationSender;
 
     private final ValidatorsService theValidatorService;
 
@@ -65,26 +70,30 @@ public class SecurityService {
     private final String DEFAULT_PATIENT_ROLE_ID;
 
     public SecurityService(UserService theUserService,
-            EncryptionService theEncryptionService,
-            JwtService theJwtService,
+            PasswordHasher passwordHasher,
+            TokenIssuer tokenIssuer,
+            TokenVerifier tokenVerifier,
+            SecondFactorCodeGenerator codeGenerator,
             SessionService theSessionService,
-            FirebaseAuthService theFirebaseAuthService,
-            CaptchaService theCaptchaService,
+            ExternalIdentityVerifier identityVerifier,
+            CaptchaVerifier captchaVerifier,
             ProfileService theProfileService,
-            NotificationService theNotificationService,
+            NotificationSender notificationSender,
             ValidatorsService theValidatorService,
             UserRoleService theUserRoleService,
             RoleService theRoleService,
             @Value("${rest.expiration}") Long RESET_TOKEN_EXPIRATION,
             @Value("${default.role.patient}") String DEFAULT_PATIENT_ROLE_ID) {
         this.theUserService = theUserService;
-        this.theEncryptionService = theEncryptionService;
-        this.theJwtService = theJwtService;
+        this.passwordHasher = passwordHasher;
+        this.tokenIssuer = tokenIssuer;
+        this.tokenVerifier = tokenVerifier;
+        this.codeGenerator = codeGenerator;
         this.theSessionService = theSessionService;
-        this.theFirebaseAuthService = theFirebaseAuthService;
-        this.theCaptchaService = theCaptchaService;
+        this.identityVerifier = identityVerifier;
+        this.captchaVerifier = captchaVerifier;
         this.theProfileService = theProfileService;
-        this.theNotificationService = theNotificationService;
+        this.notificationSender = notificationSender;
         this.theValidatorService = theValidatorService;
         this.theUserRoleService = theUserRoleService;
         this.theRoleService = theRoleService;
@@ -121,8 +130,8 @@ public class SecurityService {
             ignoreNotFound(() -> this.theUserService.addProfile(newUserId, newProfile.getId()));
 
             // Construimos la Session del usuario nuevo
-            String token    = theJwtService.generateToken(theActualUser);
-            Date expiryDate = theJwtService.getExpirationFromToken(token);
+            String token    = tokenIssuer.issue(theActualUser);
+            Date expiryDate = tokenVerifier.expirationOf(token).orElse(null);
 
             Session emptySession = theSessionService.create(new Session(token, expiryDate));
             ignoreNotFound(() -> theUserService.addSession(newUserId, emptySession.getId()));
@@ -132,7 +141,7 @@ public class SecurityService {
             String body = "Hola " + newUser.getName() + ",\n\n"
                     + "Gracias por registrarte en nuestra plataforma.\n"
                     + "El equipo de MS Security";
-            theNotificationService.sendEmail(newUser.getEmail(), body);
+            notificationSender.send(newUser.getEmail(), body);
             return ApiResponse.success(theActualSession, "Usuario registrado correctamente con role por defecto");
         }
         return ApiResponse.error("El correo ya está registrado");
@@ -152,18 +161,18 @@ public class SecurityService {
         String code2FA;
         Session session2FA = null;
 
-        if (!theCaptchaService.validate(captchaToken)) {
+        if (!captchaVerifier.verify(captchaToken)) {
             log.warn("Captcha inválido o score bajo");
             return null;
         }
 
         User theActualUser = orNull(() -> this.theUserService.findByEmail(theNewUser.getEmail()));
         if (theActualUser != null &&
-                theActualUser.getPassword().equals(theEncryptionService.convertSHA256(theNewUser.getPassword()))) {
+                passwordHasher.matches(theNewUser.getPassword(), theActualUser.getPassword())) {
 
-            token = theJwtService.generateToken(theActualUser);
-            expiryDate = theJwtService.getExpirationFromToken(token);
-            code2FA = theJwtService.generateCode2FA();
+            token = tokenIssuer.issue(theActualUser);
+            expiryDate = tokenVerifier.expirationOf(token).orElse(null);
+            code2FA = codeGenerator.generate();
 
             Session emptySession = theSessionService.create(new Session(token, expiryDate, code2FA));
 
@@ -177,7 +186,7 @@ public class SecurityService {
                     + "⚠️ Este código expira en 5 minutos.\n\n"
                     + "Si no solicitaste esto, ignora este mensaje.\n\n"
                     + "El equipo de MS Security";
-            theNotificationService.sendEmail(theActualUser.getEmail(), body);
+            notificationSender.send(theActualUser.getEmail(), body);
 
         }
         return session2FA;
@@ -185,11 +194,11 @@ public class SecurityService {
 
     // FUNCION GENERICA DE AUTENTICACION CON TERCEROS
     private Session loginOAuth(String idToken) {
-        FirebaseToken firebaseToken = theFirebaseAuthService.verifyToken(idToken);
-        if (firebaseToken == null) return null;
+        ExternalIdentity identity = identityVerifier.verify(idToken).orElse(null);
+        if (identity == null) return null;
 
-        String email = firebaseToken.getEmail();
-        String name  = firebaseToken.getName();
+        String email = identity.email();
+        String name  = identity.name();
 
         User theActualUser = orNull(() -> theUserService.findByEmail(email));
 
@@ -205,8 +214,8 @@ public class SecurityService {
             ignoreNotFound(() -> this.theUserService.addProfile(newUserId, newProfile.getId()));
         }
 
-        String token    = theJwtService.generateToken(theActualUser);
-        Date expiryDate = theJwtService.getExpirationFromToken(token);
+        String token    = tokenIssuer.issue(theActualUser);
+        Date expiryDate = tokenVerifier.expirationOf(token).orElse(null);
 
         Session emptySession = theSessionService.create(new Session(token, expiryDate));
         final String userId = theActualUser.getId();
@@ -231,7 +240,7 @@ public class SecurityService {
         User theUser = orNull(() -> this.theUserService.findByEmail(email));
 
         if (theUser != null) {
-            String resetToken = theJwtService.generateTemporalToken(theUser, RESET_TOKEN_EXPIRATION);
+            String resetToken = tokenIssuer.issueTemporal(theUser, RESET_TOKEN_EXPIRATION);
             String resetLink  = "http://localhost:4200/reset-password?token=" + resetToken;
 
             String body = "Hola " + theUser.getName() + ",\n\n"
@@ -242,15 +251,15 @@ public class SecurityService {
                     + "Si no solicitaste esto, ignora este mensaje.\n\n"
                     + "El equipo de MS Security";
 
-            theNotificationService.sendEmail(email, body);
+            notificationSender.send(email, body);
         }
     }
 
     public Session getTemporalSession(String token) {
-        User theTemporalUser = this.theJwtService.getUserFromToken(token);
+        User theTemporalUser = this.tokenVerifier.userFrom(token).orElse(null);
         if (theTemporalUser == null) return null;
 
-        Date expiryDate = this.theJwtService.getExpirationFromToken(token);
+        Date expiryDate = this.tokenVerifier.expirationOf(token).orElse(null);
 
         if (this.theSessionService.isTokenAlreadyUsed(token)) {
             log.warn("Token ya utilizado, acceso denegado");

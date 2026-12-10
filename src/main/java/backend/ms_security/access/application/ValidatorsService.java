@@ -9,7 +9,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.PermissionRepository;
 import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
-import backend.ms_security.auth.infrastructure.jwt.JwtService;
+import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +22,7 @@ import java.util.List;
 public class ValidatorsService {
 
     private static final Logger log = LoggerFactory.getLogger(ValidatorsService.class);
-    private final JwtService jwtService;
+    private final TokenVerifier tokenVerifier;
 
     private final PermissionRepository thePermissionRepository;
 
@@ -32,12 +32,12 @@ public class ValidatorsService {
 
     private final UserRoleRepository theUserRoleRepository;
 
-    public ValidatorsService(JwtService jwtService,
+    public ValidatorsService(TokenVerifier tokenVerifier,
             PermissionRepository thePermissionRepository,
             UserRepository theUserRepository,
             RolePermissionRepository theRolePermissionRepository,
             UserRoleRepository theUserRoleRepository) {
-        this.jwtService = jwtService;
+        this.tokenVerifier = tokenVerifier;
         this.thePermissionRepository = thePermissionRepository;
         this.theUserRepository = theUserRepository;
         this.theRolePermissionRepository = theRolePermissionRepository;
@@ -120,14 +120,14 @@ public class ValidatorsService {
             String token = authorizationHeader.substring(BEARER_PREFIX.length());// Recortamos todo el autoriztion para quedarnoiss solo con el contenido del token
 
             // Validamos que el token no haya expirado
-            boolean validateToken = this.jwtService.validateToken(token);
+            boolean validateToken = this.tokenVerifier.isValid(token);
             if (validateToken){
                 // Desactivamos la seccion del usuario.
                 log.debug("Token válido");
             }
 
             // Del token devuelve al usuario
-            User theUserFromToken=jwtService.getUserFromToken(token); // instancia de usuario.
+            User theUserFromToken=tokenVerifier.userFrom(token).orElse(null); // instancia de usuario.
             if(theUserFromToken!=null && validateToken) { // Solo precargamos al usuario si el token es valido y existe el usuario para ese token
                 //Pre carga del usuario. Tenemos que traer el usuario desde la base de datos ya que este ya contiene las relaciones.
                 theUser= this.theUserRepository.findById(theUserFromToken.getId())

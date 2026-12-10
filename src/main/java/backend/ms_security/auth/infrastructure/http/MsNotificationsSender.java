@@ -1,22 +1,24 @@
-package backend.ms_security.auth.infrastructure.notification;
+package backend.ms_security.auth.infrastructure.http;
 
+import backend.ms_security.auth.application.port.out.NotificationSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
 
-@Service
-public class NotificationService {
+/** Envía correos con ms-notifications por HTTP (ADR-007). */
+@Component
+public class MsNotificationsSender implements NotificationSender {
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    private static final Logger log = LoggerFactory.getLogger(MsNotificationsSender.class);
 
     private final String notificationsUrl;
 
-    public NotificationService(@Value("${notifications.url}") String notificationsUrl) {
+    public MsNotificationsSender(@Value("${notifications.url}") String notificationsUrl) {
         this.notificationsUrl = notificationsUrl;
     }
 
@@ -27,7 +29,8 @@ public class NotificationService {
      * @param email      Destinatario
      * @param body       Cuerpo del mensaje
      */
-    public void sendEmail(String email, String body) {
+    @Override
+    public void send(String email, String body) {
         try {
             Map<String, String> request = new HashMap<>();
             request.put("email", email);
