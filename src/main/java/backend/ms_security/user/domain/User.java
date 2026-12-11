@@ -1,5 +1,6 @@
 package backend.ms_security.user.domain;
 /*Importaciones relacionadas con la base de datos*/
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -11,6 +12,9 @@ public class User {
     private String id;
     private String name;
     private String email;
+    // Red de seguridad (ADR-009): se puede recibir en un cuerpo, pero nunca se escribe en una respuesta JSON,
+    // aunque algún controlador (por ejemplo, el de integración) devuelva la entidad.
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     // Constructor vacio

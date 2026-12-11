@@ -1,6 +1,7 @@
 package backend.ms_security.auth.api;
 
 import backend.ms_security.auth.api.dto.RegisterRequest;
+import backend.ms_security.auth.api.dto.SessionResponse;
 import backend.ms_security.auth.application.Login;
 import backend.ms_security.auth.application.LoginOAuth;
 import backend.ms_security.auth.application.Logout;
@@ -44,11 +45,11 @@ public class AuthController {
 
     // REGISTER CON ASIGNACION DE ROLE POR DEFECTO
     @PostMapping("register")
-    public ResponseEntity<ApiResponse<Session>> registerWithDefaultRole(@RequestBody RegisterRequest registerRequest) {
+    public ResponseEntity<ApiResponse<SessionResponse>> registerWithDefaultRole(@RequestBody RegisterRequest registerRequest) {
         // registerRequest.getDefaultRoleId() se acepta por compatibilidad con el front, pero se ignora (ADR-014, S-1).
         // Los errores (InvalidRequestException) responden 400 en el GlobalExceptionHandler.
         Session session = this.registerUser.register(registerRequest.getUser());
-        return ResponseEntity.ok(ApiResponse.success(session, "Usuario registrado correctamente con role por defecto"));
+        return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(session), "Usuario registrado correctamente con role por defecto"));
     }
 
     // LOGOUT
@@ -69,7 +70,7 @@ public class AuthController {
 
     // LOGIN MANUAL
     @PostMapping("login")
-    public ResponseEntity<ApiResponse<Session>> login(@RequestBody HashMap<String, String> body) {
+    public ResponseEntity<ApiResponse<SessionResponse>> login(@RequestBody HashMap<String, String> body) {
 
         Optional<Session> session = this.login.login(body.get("email"), body.get("password"), body.get("captchaToken"));
 
@@ -78,7 +79,7 @@ public class AuthController {
 
     // LOGIN GOOGLE
     @PostMapping("login/oauth/google")
-    public ResponseEntity<ApiResponse<Session>> loginGoogle(
+    public ResponseEntity<ApiResponse<SessionResponse>> loginGoogle(
             @RequestBody HashMap<String, String> body) {
 
         return respond(this.loginOAuth.login(body.get("idToken")),
@@ -87,7 +88,7 @@ public class AuthController {
 
     // LOGIN GITHUB
     @PostMapping("login/oauth/github")
-    public ResponseEntity<ApiResponse<Session>> loginGithub(
+    public ResponseEntity<ApiResponse<SessionResponse>> loginGithub(
             @RequestBody HashMap<String, String> body) {
 
         return respond(this.loginOAuth.login(body.get("idToken")),
@@ -96,7 +97,7 @@ public class AuthController {
 
     // LOGIN MICROSOFT
     @PostMapping("login/oauth/microsoft")
-    public ResponseEntity<ApiResponse<Session>> loginMicrosoft(
+    public ResponseEntity<ApiResponse<SessionResponse>> loginMicrosoft(
             @RequestBody HashMap<String, String> body) {
 
         return respond(this.loginOAuth.login(body.get("idToken")),
@@ -121,7 +122,7 @@ public class AuthController {
 
     // TEMPORAL SESSION
     @PostMapping("get-temporal-session")
-    public ResponseEntity<ApiResponse<Session>> getTemporalSession(
+    public ResponseEntity<ApiResponse<SessionResponse>> getTemporalSession(
             @RequestBody HashMap<String, String> body) {
 
         String token = body.get("token");
@@ -131,7 +132,7 @@ public class AuthController {
 
     // VALIDATE 2FA
     @PutMapping("validateCode2FA")
-    public ResponseEntity<ApiResponse<Session>> validateCode2FA(
+    public ResponseEntity<ApiResponse<SessionResponse>> validateCode2FA(
             @RequestBody HashMap<String, String> body) {
 
         String code2FA = body.get("code2FA");
@@ -140,10 +141,10 @@ public class AuthController {
         return respond(this.verifySecondFactor.verify(code2FA, sessionId), "Código 2FA válido", "Código 2FA inválido");
     }
 
-    /** 200 con la sesión, o 401 con el mensaje de error: el mismo par de respuestas en todas las rutas de login. */
-    private static ResponseEntity<ApiResponse<Session>> respond(Optional<Session> session, String success, String failure) {
+    /** 200 con la sesión (el usuario sin contraseña, ADR-009), o 401 con el mensaje de error: el mismo par de respuestas en todas las rutas de login. */
+    private static ResponseEntity<ApiResponse<SessionResponse>> respond(Optional<Session> session, String success, String failure) {
         return session
-                .map(s -> ResponseEntity.ok(ApiResponse.success(s, success)))
+                .map(s -> ResponseEntity.ok(ApiResponse.success(SessionResponse.from(s), success)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(failure)));
     }
 }

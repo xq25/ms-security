@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -96,13 +97,36 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/users → 201 con la contraseña hasheada")
+    @DisplayName("POST /api/users → 201; guarda la contraseña hasheada y no la devuelve (ADR-009)")
     void crear() throws Exception {
         mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Usuario creado correctamente"))
-                .andExpect(jsonPath("$.data.password").value(new Sha256PasswordHasher().hash("Clave123")));
+                .andExpect(jsonPath("$.data.email").exists())
+                .andExpect(jsonPath("$.data.password").doesNotExist());
+        verify(userRepository).save(argThat(u -> new Sha256PasswordHasher().hash("Clave123").equals(u.getPassword())));
+    }
+
+    @Test
+    @DisplayName("PUT /api/users/{id}/password → 200; 400 si viene vacía; 404 si no existe")
+    void cambiarContrasena() throws Exception {
+        User stored = new User("u-1", "Ana", "ana@test.local", "h");
+        when(userRepository.findById("u-1")).thenReturn(Optional.of(stored));
+
+        mockMvc.perform(put("/api/users/u-1/password").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"Nueva123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Contraseña actualizada correctamente"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        assertEquals(new Sha256PasswordHasher().hash("Nueva123"), stored.getPassword());
+
+        mockMvc.perform(put("/api/users/u-1/password").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("La contraseña es obligatoria"));
+        mockMvc.perform(put("/api/users/x/password").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"Nueva123\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Usuario no encontrado"));
     }
 
     @Test

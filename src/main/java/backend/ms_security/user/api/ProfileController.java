@@ -1,6 +1,7 @@
 package backend.ms_security.user.api;
 
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.user.api.dto.ProfileResponse;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
 import org.springframework.http.HttpStatus;
@@ -22,29 +23,30 @@ public class ProfileController {
     }
 
     @GetMapping("")
-    public ResponseEntity<ApiResponse<List<Profile>>> find() {
-        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.find(), "Perfiles obtenidos correctamente"));
+    public ResponseEntity<ApiResponse<List<ProfileResponse>>> find() {
+        List<ProfileResponse> profiles = this.theProfileService.find().stream().map(ProfileResponse::from).toList();
+        return ResponseEntity.ok(ApiResponse.success(profiles, "Perfiles obtenidos correctamente"));
     }
 
     @GetMapping("{id}")
-    public ResponseEntity<ApiResponse<Profile>> findById(@PathVariable String id) {
-        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.findById(id), "Perfil encontrado"));
+    public ResponseEntity<ApiResponse<ProfileResponse>> findById(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(this.theProfileService.findById(id)), "Perfil encontrado"));
     }
 
     @GetMapping("user/{user_id}")
-    public ResponseEntity<ApiResponse<Profile>> findProfileByUser(@PathVariable String user_id) {
-        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.findProfileByUser(user_id), "Perfil encontrado"));
+    public ResponseEntity<ApiResponse<ProfileResponse>> findProfileByUser(@PathVariable String user_id) {
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(this.theProfileService.findProfileByUser(user_id)), "Perfil encontrado"));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Profile>> create(@RequestBody Profile newProfile) {
+    public ResponseEntity<ApiResponse<ProfileResponse>> create(@RequestBody Profile newProfile) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(this.theProfileService.create(newProfile), "Perfil creado correctamente"));
+                .body(ApiResponse.success(ProfileResponse.from(this.theProfileService.create(newProfile)), "Perfil creado correctamente"));
     }
 
     @PutMapping("{id}")
-    public ResponseEntity<ApiResponse<Profile>> update(@PathVariable String id, @RequestBody Profile newProfile) {
-        return ResponseEntity.ok(ApiResponse.success(this.theProfileService.update(id, newProfile), "Perfil actualizado correctamente"));
+    public ResponseEntity<ApiResponse<ProfileResponse>> update(@PathVariable String id, @RequestBody Profile newProfile) {
+        return ResponseEntity.ok(ApiResponse.success(ProfileResponse.from(this.theProfileService.update(id, newProfile)), "Perfil actualizado correctamente"));
     }
 
     @DeleteMapping("{id}")
