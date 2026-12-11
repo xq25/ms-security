@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class JjwtTokenAdapterTest {
 
     private static final long ONE_HOUR = 3_600_000L;
+    private static final String SECRET = "a".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES);
 
     private JjwtTokenAdapter jwtService;
     private User user;
@@ -32,7 +33,7 @@ class JjwtTokenAdapterTest {
     }
 
     private JjwtTokenAdapter newJwtService() {
-        return new JjwtTokenAdapter(ONE_HOUR);
+        return new JjwtTokenAdapter(SECRET, ONE_HOUR);
     }
 
     private Claims claimsOf(String token) {
@@ -114,14 +115,47 @@ class JjwtTokenAdapterTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-2: otra instancia (otro arranque) no reconoce el token: la clave es aleatoria")
-        void claveAleatoriaPorInstancia() {
+        @DisplayName("S-2 corregido: otra instancia (otro arranque) con la misma clave reconoce el token")
+        void mismaClaveOtraInstancia() {
             String token = jwtService.issue(user);
 
             JjwtTokenAdapter otherStart = newJwtService();
 
-            assertFalse(otherStart.isValid(token));
-            assertTrue(otherStart.userFrom(token).isEmpty());
+            assertTrue(otherStart.isValid(token));
+            assertEquals(user.getId(), otherStart.userFrom(token).orElseThrow().getId());
+        }
+
+        @Test
+        @DisplayName("con otra clave (rotación) el token deja de servir")
+        void otraClave() {
+            String token = jwtService.issue(user);
+
+            JjwtTokenAdapter rotated = new JjwtTokenAdapter("b".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES), ONE_HOUR);
+
+            assertFalse(rotated.isValid(token));
+            assertTrue(rotated.userFrom(token).isEmpty());
+        }
+    }
+
+    @Nested
+    @DisplayName("jwt.secret (ADR-014, S-2)")
+    class Secret {
+
+        @Test
+        @DisplayName("sin clave, vacía o con menos de 64 bytes no arranca, con un mensaje que dice cómo configurarla")
+        void claveInvalida() {
+            for (String secret : new String[] {null, "", "aaa", "a".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES - 1)}) {
+                IllegalStateException ex = assertThrows(IllegalStateException.class,
+                        () -> new JjwtTokenAdapter(secret, ONE_HOUR));
+                assertTrue(ex.getMessage().contains("jwt.secret") && ex.getMessage().contains("JWT_SECRET"),
+                        ex.getMessage());
+            }
+        }
+
+        @Test
+        @DisplayName("cuenta bytes, no caracteres: 32 letras con tilde (64 bytes en UTF-8) alcanzan")
+        void cuentaBytes() {
+            assertDoesNotThrow(() -> new JjwtTokenAdapter("á".repeat(32), ONE_HOUR));
         }
     }
 }

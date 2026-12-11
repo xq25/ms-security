@@ -21,7 +21,7 @@ mvnw test -Dtest='!MsSecurityApplicationTests'
 | P-6 | `DELETE /api/photos/delete` borraba el archivo que nombrara la URL, fuera de quien fuera. Ahora solo la foto del perfil propio, o un administrador; otra responde 404. `LocalPhotoStorage` sigue sin comprobar dueño: la regla vive en `PhotoService` | `PhotoServiceTest`, `LocalPhotoStorageTest` | ADR-008 | **Corregido** (`fix/fase-4-pertenencia`) |
 | P-7 | `PUT /api/profiles/{id}` acepta cualquier URL en `photo`: un usuario puede poner en su perfil la URL de la foto de otro y luego borrarla con la regla de P-6. Cerrarlo exige registrar quién subió cada foto. Hallado en la fase 4 | — | Fase 7 (endurecimiento) | Pendiente |
 | S-1 | El registro asignaba el rol que envía el cliente, también `admin`. Ahora asigna siempre `default.role.patient`; `defaultRoleId` se ignora | `RegisterUserTest`, `AuthControllerTest` | [ADR-014](adr/ADR-014-autenticacion-y-sesiones.md) | **Corregido** (`fix/registro-rol-por-defecto`) |
-| S-2 | La clave JWT es aleatoria por instancia: otro arranque no reconoce los tokens | `JjwtTokenAdapterTest` | ADR-014 | Pendiente |
+| S-2 | La clave JWT era aleatoria por instancia: otro arranque no reconocía los tokens. Ahora sale de `jwt.secret` (mínimo 64 bytes); sin ella el servicio no arranca | `JjwtTokenAdapterTest` | ADR-014 | **Corregido** (`fix/s2-clave-jwt`) |
 | S-3 | `getUser` acepta cualquier token vigente sin consultar la sesión; el token no lleva id de sesión; la sesión del registro nace activa sin 2FA | `AuthorizationServiceTest`, `JjwtTokenAdapterTest`, `SessionStarterTest` | ADR-014 | Pendiente — **confirmado** |
 | S-4 | El código 2FA siempre empieza por `00` (10 000 valores); `validatecode2FA` no comprueba vencimiento ni limita intentos | `SecureRandomCodeGeneratorTest`, `VerifySecondFactorTest` | ADR-014 | Pendiente |
 | S-5 | `get-temporal-session` convierte el token del correo en una sesión activa y completa; al quedar activa no cuenta como "usada" | `SessionStarterTest`, `ResetPasswordTest` | ADR-014 | Pendiente |
@@ -33,6 +33,7 @@ mvnw test -Dtest='!MsSecurityApplicationTests'
 | S-14 | `assign-role` de `getway` no valida `secretKey` y nginx lo publica: cualquiera se asigna `doctor` o `patient` | `InternalControllerContractTest` | ADR-015 (`secretKey`); ms-clasificator ya envía el header | **Corregido** (`fix/assign-role-secret-key`): responde `401` sin `secretKey` válida |
 | S-10 | `secretKey` se comparaba con `equals`. Ahora en tiempo constante (`MessageDigest.isEqual`); sin `ms.secret.key` configurada, toda petición interna responde `401` | `InternalControllerContractTest` | ADR-015 | **Corregido** (`fix/assign-role-secret-key`); quitar el valor por defecto de la configuración queda para la fase 7 |
 | S-15 | Los roles del sistema se pueden duplicar, renombrar (`admin` → `ADMIN`) y borrar con sus asignaciones | `RoleServiceTest` | [ADR-010](adr/ADR-010-roles-permisos-y-script-de-inicializacion.md) | Pendiente — **nuevo** |
+| S-16 | `PUT /api/public/security/logout` recibe solo el id de la sesión, sin token: quien conozca el id de una sesión ajena puede cerrarla. Hallado al diseñar la fase 5 | — (sin prueba todavía) | ADR-015 | Pendiente (fase 7) |
 
 Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13 (rutas inexistentes en el front).
 

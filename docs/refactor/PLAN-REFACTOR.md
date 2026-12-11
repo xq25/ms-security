@@ -24,7 +24,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda como mejora futura (sección 10) |
 | 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
-| 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Pendiente |
+| 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Corregido (`fix/s2-clave-jwt`) |
 | 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Pendiente |
 | 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Pendiente (confirmado con prueba) |
 | 11 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Pendiente |
@@ -208,6 +208,7 @@ src/main/java/backend/ms_security/
 | S-13 | El front llama a `/api/public/security/user-exist/email/{email}` y `/user/email/{email}`, que **no existen** en ms-security (existen bajo `getway/security/api`, con `secretKey`). Código muerto o roto. | Contrato inconsistente | `security.ts:151,159` del front |
 | S-14 | **`assign-role` sin `secretKey`:** las otras rutas de `getway` la validan, esta no. nginx reenvía `/api/security/**` sin filtrar, así que la ruta es accesible desde fuera y permite asignarse `doctor` o `patient`. Hallado en la fase 1. | Escalada de privilegios | `SecurityGetwayController.assingDefaultRole` |
 | S-15 | **Roles del sistema sin protección:** `Role.name` no es único y la API permite renombrar, duplicar o borrar `admin`, `doctor` o `patient`. Hallado en la fase 1; se corrige con ADR-010. | Escalada / pérdida de asignaciones | `RoleService` |
+| S-16 | **`logout` sin token:** `PUT /api/public/security/logout` recibe solo `{ id }` y cierra esa sesión. Quien conozca el id de una sesión ajena (por ejemplo, de una respuesta de `GET /api/sessions`, S-9) puede cerrarla. Debe exigir el token de la propia sesión. Hallado al diseñar la fase 5; se corrige en la fase 7. | Cierre de sesiones ajenas | `AuthController.logout`, `Logout` |
 
 ### 4.3 Hallazgos fuera de ms-security (para el equipo de ms-clasificator)
 
@@ -450,7 +451,7 @@ Lo que obliga a cambiar el front, ms-clasificator o la infraestructura (nginx, d
 | 4 | Pertenencia y contraseña (sección 4.1, ADR-008/009) + cambio del front | fix |
 | 5 | Autenticación: S-1, S-2, S-3, S-4, S-5, S-6, S-7 (cada uno con su ADR) | fix |
 | 6 | Permisos: D-5, script de inicialización, exportar y conciliar Atlas, asignar la matriz | feat |
-| 7 | Endurecimiento: límites de intentos, `secretKey`, sesiones sin secretos, dueño de las fotos (P-7) | fix |
+| 7 | Endurecimiento: límites de intentos, `secretKey`, sesiones sin secretos, dueño de las fotos (P-7), `logout` con token (S-16) | fix |
 
 Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse justo después de la fase 1 si el equipo lo decide, porque son los huecos explotables con los permisos actuales.
 
