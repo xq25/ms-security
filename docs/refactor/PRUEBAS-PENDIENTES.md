@@ -1,0 +1,55 @@
+# Pruebas manuales pendientes
+
+Lo que las pruebas automáticas no cubren porque necesita los servicios reales: Mongo Atlas, Firebase, reCAPTCHA, ms-notifications, ms-clasificator, el front y el volumen de fotos. Se recorre al final del refactor, con Docker y la colección de Postman, antes de dar por terminado el plan ([criterios de terminado](PLAN-REFACTOR.md#criterios-de-terminado-del-refactor)).
+
+## Cómo se mantiene
+
+- Cada PR que cambie algo de este tipo agrega sus filas aquí, en el mismo PR. Su descripción incluye además la sección "Verificación manual sugerida".
+- Las filas están agrupadas por flujo, no por PR, para recorrerlas de una sola vez. La columna Origen dice de qué PR viene cada una.
+- Estado: `Pendiente`, `OK (fecha)` o el bug encontrado (con su fila en [bugs-conocidos](../bugs-conocidos.md)). Si un PR posterior cambia el resultado esperado, se edita la fila y se agrega el PR al Origen.
+- Las rutas de `/api/public/security` son las de `AuthController`; las de `getway/security/api` son las de `InternalController` (plan 7.1).
+
+## Auth
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| A-1 | Registro enviando `defaultRoleId` de admin | `POST /api/public/security/register` | 200 "Usuario registrado correctamente con role por defecto"; el usuario queda solo con el rol patient; se crea su perfil vacío; llega el correo de bienvenida | #16, #24 | Pendiente |
+| A-2 | Registro con un correo ya registrado | el mismo `POST` | 400 "El correo ya está registrado"; no se crea nada | #24 | Pendiente |
+| A-3 | Login con captcha real y 2FA | `POST login` (reCAPTCHA del front) → correo con el código (ms-notifications) → `PUT validateCode2FA` | Login: 200 solo con el id de la sesión. 2FA: 200 con la sesión activa. Código incorrecto: 401 "Código 2FA inválido". Contraseña incorrecta o captcha inválido: 401 "Credenciales inválidas" | #22, #24 | Pendiente |
+| A-4 | Login con Google, GitHub y Microsoft | `POST login/oauth/{google,github,microsoft}` con el `idToken` de Firebase | 200 "Inicio de sesión con … exitoso", sesión activa sin 2FA. La primera vez se crean el usuario y su perfil vacío. Token inválido: 401 "No fue posible autenticar con …" | #22, #24 | Pendiente |
+| A-5 | Recuperar contraseña | `POST reset-password` → enlace del correo → `POST get-temporal-session` | Siempre 200 con el mismo mensaje, exista o no el correo. Con correo existente llega el enlace y abre una sesión (enlace a `localhost:4200`, B-2). Token inválido: 401 "Token inválido o expirado" | #22, #24 | Pendiente |
+| A-6 | Cerrar sesión | `PUT logout` con el id de la sesión | 200 "Sesión cerrada correctamente" y la sesión queda inactiva. El token sigue pasando el interceptor hasta que vence (BUG CONOCIDO S-3). Id inexistente: 404 "No se encontró la sesión" | #24 | Pendiente |
+| A-7 | El token emitido se acepta en las peticiones siguientes | Usar el token de A-3 o A-4 en una ruta protegida | Se acepta: emitir y verificar usan la misma clave JJWT | #22 | Pendiente |
+
+## Autorización
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| Z-1 | Decisión de acceso desde el front | `authorize` y `permissions-validation` con un token de cada rol, desde el navegador | Las mismas respuestas que antes del refactor; sin errores de CORS | #23 | Pendiente |
+| Z-2 | Interceptor | Ruta protegida sin token, con token vencido y con un rol sin permiso | 401 "Token inválido o sesión expirada." / 403 "No tienes permiso para realizar esta acción." | #23 | Pendiente |
+
+## Persistencia
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| P-1 | Los datos que ya existen en Atlas se siguen leyendo | Listar y consultar usuarios, roles, permisos, rolePermission, userRole, perfiles y sesiones creados antes del refactor | Se leen sin errores y con todos sus campos (incluidas las referencias `@DBRef`) | #18, #21 | Pendiente |
+
+## Fotos
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | Pendiente |
+
+## ms-clasificator
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| C-1 | Rutas `getway` desde ms-clasificator | Flujos de ms-clasificator que usan `{userId}/exist`, `user/email/{email}`, `user-exist/email/{email}`, `assign-role/{doctor,patient}`, `get-name` y `get-email` | Mismas respuestas que antes. Sin `secretKey` o con una incorrecta: 401 | #17, #24 | Pendiente |
+| C-2 | Borrar un usuario con relación clínica | `DELETE /api/users/{id}` de un doctor o paciente con relación en ms-clasificator, y de uno sin relación | Con relación: 409 "No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema". Sin relación: se borra con su perfil y roles | #22 | Pendiente |
+
+## Errores y registro
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| E-1 | Códigos de error de la fase 2 | Pedir por id un usuario, rol o permiso inexistente; crear un duplicado | 404 o 409 con `ApiResponse` de error y el mensaje del dominio | #20 | Pendiente |
+| L-1 | Registro sin secretos | Revisar los logs del contenedor después de A-1 a A-6 y C-1 | No aparecen tokens, la cabecera `Authorization`, códigos 2FA ni hashes de contraseña; los correos van enmascarados | #19 | Pendiente |

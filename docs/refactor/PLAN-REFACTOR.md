@@ -436,6 +436,8 @@ Si el equipo decide cambiar algo de las condiciones 1–3 (por ejemplo, renombra
 
 Cada fase es una o varias ramas con PR (base: la rama de integración, D-8). Ninguna mezcla refactor con cambio de comportamiento salvo las marcadas como corrección.
 
+Lo que un PR no puede probar de forma automática (servicios externos, front, Atlas, Docker) se anota en [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md) dentro del mismo PR, y su descripción lo repite en "Verificación manual sugerida". Esas pruebas se recorren al final del refactor.
+
 | Fase | Contenido | Tipo |
 |---|---|---|
 | 0 | ADR 001–007 (proceso y arquitectura) y este plan | docs |
@@ -455,6 +457,7 @@ Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse ju
 - Ninguna respuesta JSON contiene `password`, tokens de otras sesiones ni códigos 2FA (prueba automática).
 - Pruebas que muestran que un usuario no puede leer ni modificar el usuario, el perfil ni la foto de otro, y que un administrador sí.
 - Base nueva levantada solo con el script de inicialización y funcionando con el front y ms-clasificator.
+- Todas las filas de [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md) en `OK`, o con su bug anotado y decidido.
 - Cada decisión de este documento tiene su ADR `Aceptado`.
 
 ## 10. Mejoras futuras
