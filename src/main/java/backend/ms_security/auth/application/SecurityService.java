@@ -2,13 +2,8 @@ package backend.ms_security.auth.application;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import backend.ms_security.access.application.AuthorizationDecision;
-import backend.ms_security.access.application.AuthorizationResult;
 import backend.ms_security.access.application.RoleService;
 import backend.ms_security.access.application.UserRoleService;
-import backend.ms_security.access.application.ValidationResult;
-import backend.ms_security.access.application.ValidatorsService;
-import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.CaptchaVerifier;
@@ -29,7 +24,6 @@ import backend.ms_security.user.domain.User;
 import java.util.Date;
 import java.util.function.Supplier;
 
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -58,8 +52,6 @@ public class SecurityService {
 
     private final NotificationSender notificationSender;
 
-    private final ValidatorsService theValidatorService;
-
     private final UserRoleService theUserRoleService;
 
     private final RoleService theRoleService;
@@ -79,7 +71,6 @@ public class SecurityService {
             CaptchaVerifier captchaVerifier,
             ProfileService theProfileService,
             NotificationSender notificationSender,
-            ValidatorsService theValidatorService,
             UserRoleService theUserRoleService,
             RoleService theRoleService,
             @Value("${rest.expiration}") Long RESET_TOKEN_EXPIRATION,
@@ -94,7 +85,6 @@ public class SecurityService {
         this.captchaVerifier = captchaVerifier;
         this.theProfileService = theProfileService;
         this.notificationSender = notificationSender;
-        this.theValidatorService = theValidatorService;
         this.theUserRoleService = theUserRoleService;
         this.theRoleService = theRoleService;
         this.RESET_TOKEN_EXPIRATION = RESET_TOKEN_EXPIRATION;
@@ -280,37 +270,6 @@ public class SecurityService {
             return orNull(() -> this.theSessionService.update(sessionId, theSession));
         }
         return null;
-    }
-
-    public ApiResponse<Boolean> permissionsValidation(final HttpServletRequest request, Permission permissionData) {
-        ValidationResult result = this.theValidatorService.validationRolePermission(request, permissionData.getUrl(), permissionData.getMethodValue());
-
-        if (result == ValidationResult.PERMISSION_DENIED){
-            return ApiResponse.success(false, "Permiso denegado");
-        } else if (result == ValidationResult.INVALID_TOKEN) {
-            return ApiResponse.success(false,"Token inválido o usuario no encontrado");
-        }else {
-            return ApiResponse.success(true, "Permiso concedido");
-        }
-    }
-
-    // AUTHORIZE (ADR-014): misma regla que permissionsValidation, pero informa quién hace la petición.
-    public ApiResponse<AuthorizationResult> authorize(final HttpServletRequest request, Permission permissionData) {
-        AuthorizationDecision decision = this.theValidatorService.evaluateRolePermission(request, permissionData.getUrl(), permissionData.getMethodValue());
-        String userId = decision.getUser() != null ? decision.getUser().getId() : null;
-        AuthorizationResult data = new AuthorizationResult(
-                decision.getResult() == ValidationResult.SUCCESS,
-                userId,
-                decision.getRoleNames()
-        );
-
-        if (decision.getResult() == ValidationResult.PERMISSION_DENIED) {
-            return ApiResponse.success(data, "Permiso denegado");
-        } else if (decision.getResult() == ValidationResult.INVALID_TOKEN) {
-            return ApiResponse.success(data, "Token inválido o usuario no encontrado");
-        } else {
-            return ApiResponse.success(data, "Permiso concedido");
-        }
     }
 
     // Temporal (fase 2, hasta dividir SecurityService en la fase 3): los servicios CRUD ahora lanzan

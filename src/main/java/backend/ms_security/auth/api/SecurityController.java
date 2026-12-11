@@ -1,7 +1,5 @@
 package backend.ms_security.auth.api;
 
-import backend.ms_security.access.application.AuthorizationResult;
-import backend.ms_security.access.domain.Permission;
 import backend.ms_security.auth.api.dto.RegisterRequest;
 import backend.ms_security.auth.application.SecurityService;
 import backend.ms_security.auth.domain.Session;
@@ -9,7 +7,6 @@ import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
 import java.util.HashMap;
 
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -184,28 +181,4 @@ public class SecurityController {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.error("Código 2FA inválido"));
     }
-
-    // PERMISSIONS VALIDATION
-    @PostMapping("permissions-validation")
-    public ResponseEntity<ApiResponse<Boolean>> permissionsValidation(final HttpServletRequest request, @RequestBody Permission permissionData) {
-
-        ApiResponse<Boolean> hasPermission = this.theSecurityService.permissionsValidation(request, permissionData);
-
-        return ResponseEntity.ok(
-                hasPermission
-        );
-    }
-
-    // AUTHORIZE (ADR-014): misma regla que permissions-validation, y además devuelve userId y roles.
-    // Siempre responde 200; la decisión va en data.allowed.
-    @PostMapping("authorize")
-    public ResponseEntity<ApiResponse<AuthorizationResult>> authorize(final HttpServletRequest request, @RequestBody Permission permissionData) {
-
-        ApiResponse<AuthorizationResult> authorization = this.theSecurityService.authorize(request, permissionData);
-
-        return ResponseEntity.ok(
-                authorization
-        );
-    }
-
 }

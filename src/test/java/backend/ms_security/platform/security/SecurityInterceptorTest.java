@@ -1,7 +1,8 @@
 package backend.ms_security.platform.security;
 
+import backend.ms_security.access.application.AuthorizationDecision;
+import backend.ms_security.access.application.AuthorizationService;
 import backend.ms_security.access.application.ValidationResult;
-import backend.ms_security.access.application.ValidatorsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -19,19 +22,23 @@ import static org.mockito.Mockito.*;
  */
 class SecurityInterceptorTest {
 
-    private ValidatorsService validatorsService;
+    private AuthorizationService authorizationService;
     private SecurityInterceptor interceptor;
     private MockHttpServletResponse response;
 
     @BeforeEach
     void setUp() {
-        validatorsService = mock(ValidatorsService.class);
-        interceptor = new SecurityInterceptor(validatorsService);
+        authorizationService = mock(AuthorizationService.class);
+        interceptor = new SecurityInterceptor(authorizationService);
         response = new MockHttpServletResponse();
     }
 
     private MockHttpServletRequest request(String method, String uri) {
         return new MockHttpServletRequest(method, uri);
+    }
+
+    private static AuthorizationDecision decision(ValidationResult result) {
+        return new AuthorizationDecision(result, null, List.of());
     }
 
     private JsonNode body() throws Exception {
@@ -42,15 +49,16 @@ class SecurityInterceptorTest {
     @DisplayName("OPTIONS (preflight CORS) pasa sin validar")
     void preflight() throws Exception {
         assertTrue(interceptor.preHandle(request("OPTIONS", "/api/users"), response, new Object()));
-        verifyNoInteractions(validatorsService);
+        verifyNoInteractions(authorizationService);
     }
 
     @Test
-    @DisplayName("con permiso deja pasar; valida la URI y el método de la petición")
+    @DisplayName("con permiso deja pasar; valida el token de la cabecera, la URI y el método de la petición")
     void permitido() throws Exception {
         MockHttpServletRequest request = request("GET", "/api/users/665f1c2a9b1e8a3d4c5b6a71");
-        when(validatorsService.validationRolePermission(request, "/api/users/665f1c2a9b1e8a3d4c5b6a71", "GET"))
-                .thenReturn(ValidationResult.SUCCESS);
+        request.addHeader("Authorization", "Bearer token-de-prueba");
+        when(authorizationService.evaluate("token-de-prueba", "/api/users/665f1c2a9b1e8a3d4c5b6a71", "GET"))
+                .thenReturn(decision(ValidationResult.SUCCESS));
 
         assertTrue(interceptor.preHandle(request, response, new Object()));
         assertEquals("", response.getContentAsString());
@@ -60,7 +68,7 @@ class SecurityInterceptorTest {
     @DisplayName("token inválido: 401 con {status, error, message}")
     void tokenInvalido() throws Exception {
         MockHttpServletRequest request = request("GET", "/api/users");
-        when(validatorsService.validationRolePermission(request, "/api/users", "GET")).thenReturn(ValidationResult.INVALID_TOKEN);
+        when(authorizationService.evaluate(null, "/api/users", "GET")).thenReturn(decision(ValidationResult.INVALID_TOKEN));
 
         assertFalse(interceptor.preHandle(request, response, new Object()));
 
@@ -76,7 +84,7 @@ class SecurityInterceptorTest {
     @DisplayName("sin permiso: 403 con {status, error, message}")
     void sinPermiso() throws Exception {
         MockHttpServletRequest request = request("DELETE", "/api/users/1");
-        when(validatorsService.validationRolePermission(request, "/api/users/1", "DELETE")).thenReturn(ValidationResult.PERMISSION_DENIED);
+        when(authorizationService.evaluate(null, "/api/users/1", "DELETE")).thenReturn(decision(ValidationResult.PERMISSION_DENIED));
 
         assertFalse(interceptor.preHandle(request, response, new Object()));
 

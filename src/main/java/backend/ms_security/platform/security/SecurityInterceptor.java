@@ -3,7 +3,8 @@ package backend.ms_security.platform.security;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.ValidationResult;
-import backend.ms_security.access.application.ValidatorsService;
+import backend.ms_security.access.application.AuthorizationService;
+import backend.ms_security.shared.api.BearerToken;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,15 +18,15 @@ import java.util.Map;
 
 // Porteria de la aplicacion
 @Component
-// Implementamos el interceptor propio de Spring Boot (Handler Interceptor). Este es el celador que va a validar quien entra y no. Mediante ValidationService
+// Implementamos el interceptor propio de Spring Boot (Handler Interceptor). Este es el celador que va a validar quien entra y no, mediante AuthorizationService
 public class SecurityInterceptor implements HandlerInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityInterceptor.class);
 
-    private final ValidatorsService validatorService; // Inyectamos las validaciones
+    private final AuthorizationService authorizationService;
 
-    public SecurityInterceptor(ValidatorsService validatorService) {
-        this.validatorService = validatorService;
+    public SecurityInterceptor(AuthorizationService authorizationService) {
+        this.authorizationService = authorizationService;
     }
 
     /// Antes de entrar algo al backend, entra por aqui. Esto para poder validar el request.
@@ -41,9 +42,9 @@ public class SecurityInterceptor implements HandlerInterceptor {
 
         log.debug("{} {}", request.getMethod(), request.getRequestURI());
 
-        ValidationResult result = this.validatorService.validationRolePermission(
-                request, request.getRequestURI(), request.getMethod()
-        );
+        ValidationResult result = this.authorizationService.evaluate(
+                BearerToken.from(request), request.getRequestURI(), request.getMethod()
+        ).getResult();
 
         if (result == ValidationResult.SUCCESS) {
             return true;
