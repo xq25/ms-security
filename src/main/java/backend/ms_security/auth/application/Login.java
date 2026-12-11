@@ -20,6 +20,12 @@ public class Login {
 
     private static final Logger log = LoggerFactory.getLogger(Login.class);
 
+    /**
+     * Contraseña fija que recibían los usuarios OAuth hasta la fase 5 (ADR-014, S-7). Las cuentas de la base actual
+     * la conservan hasheada; se rechaza siempre, sin script de migración. Los usuarios OAuth nuevos no tienen contraseña.
+     */
+    static final String LEGACY_OAUTH_PASSWORD = "OAUTH_USER";
+
     private final CaptchaVerifier captchaVerifier;
     private final UserRepository userRepository;
     private final PasswordHasher passwordHasher;
@@ -73,8 +79,9 @@ public class Login {
         }
 
         User user = this.userRepository.findByEmail(email).orElse(null);
-        if (user == null) {
-            // Mismo costo que una contraseña incorrecta: el tiempo de respuesta no revela si el correo existe.
+        if (user == null || user.getPassword() == null || LEGACY_OAUTH_PASSWORD.equals(password)) {
+            // Correo inexistente, usuario OAuth sin contraseña o la contraseña fija de los OAuth viejos (S-7): mismo
+            // costo y misma respuesta que una contraseña incorrecta, así que nada revela si el correo existe.
             this.passwordHasher.matches(password, this.dummyHash);
             return Optional.empty();
         }

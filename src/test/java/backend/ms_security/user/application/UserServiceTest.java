@@ -130,6 +130,18 @@ class UserServiceTest {
             assertNotEquals("8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92", result.getPassword());
             assertTrue(passwordHasher.matches("123456", result.getPassword()));
         }
+
+        @Test
+        @DisplayName("createWithoutPassword (OAuth, S-7): guarda sin contraseña y no hashea nada")
+        void sinContrasena() {
+            when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+            clearInvocations(passwordHasher); // el setUp hashea la contraseña del usuario guardado
+
+            User result = userService.createWithoutPassword(new User(null, "Ana", "ana@test.local", "OAUTH_USER"));
+
+            assertNull(result.getPassword());
+            verify(passwordHasher, never()).hash(any());
+        }
     }
 
     @Nested

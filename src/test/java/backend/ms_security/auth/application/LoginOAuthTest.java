@@ -44,7 +44,7 @@ class LoginOAuthTest {
 
     private User createdUser() {
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userService).create(captor.capture());
+        verify(userService).createWithoutPassword(captor.capture());
         return captor.getValue();
     }
 
@@ -66,15 +66,16 @@ class LoginOAuthTest {
         when(sessionStarter.startActive(storedUser)).thenReturn(session);
 
         assertSame(session, loginOAuth.login("id-token").orElseThrow());
+        verify(userService, never()).createWithoutPassword(any());
         verify(userService, never()).create(any());
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-7: usuario nuevo se crea con la contraseña \"OAUTH_USER\" y un perfil vacío")
+    @DisplayName("S-7 corregido: usuario nuevo se crea sin contraseña y con un perfil vacío")
     void usuarioNuevo() {
         when(identityVerifier.verify("id-token")).thenReturn(Optional.of(new ExternalIdentity(EMAIL, "Ana")));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(userService.create(any(User.class))).thenReturn(storedUser);
+        when(userService.createWithoutPassword(any(User.class))).thenReturn(storedUser);
         when(sessionStarter.startActive(storedUser)).thenReturn(new Session("s-1"));
 
         loginOAuth.login("id-token");
@@ -82,7 +83,8 @@ class LoginOAuthTest {
         User created = createdUser();
         assertEquals(EMAIL, created.getEmail());
         assertEquals("Ana", created.getName());
-        assertEquals("OAUTH_USER", created.getPassword());
+        assertNull(created.getPassword());
+        verify(userService, never()).create(any());
         verify(profileService).createEmptyFor(storedUser);
         verify(sessionStarter).startActive(storedUser);
     }
@@ -92,7 +94,7 @@ class LoginOAuthTest {
     void sinNombre() {
         when(identityVerifier.verify("id-token")).thenReturn(Optional.of(new ExternalIdentity(EMAIL, null)));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(userService.create(any(User.class))).thenReturn(storedUser);
+        when(userService.createWithoutPassword(any(User.class))).thenReturn(storedUser);
         when(sessionStarter.startActive(storedUser)).thenReturn(new Session("s-1"));
 
         loginOAuth.login("id-token");

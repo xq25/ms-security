@@ -26,7 +26,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
 | 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Corregido (`fix/s2-clave-jwt`) |
 | 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Corregido (`fix/s6-pbkdf2`) |
-| 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Pendiente (confirmado con prueba) |
+| 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Corregido (`fix/s7-oauth-sin-contrasena`) |
 | 11 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Pendiente |
 | 12 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Pendiente |
 | 13 | Los roles del sistema se pueden renombrar, duplicar o borrar desde la API (ms-clasificator decide quién es admin por el nombre) | Escalada para quien tenga las rutas de roles | S-15 | 6 | Pendiente (confirmado con prueba) |

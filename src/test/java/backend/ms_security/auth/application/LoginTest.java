@@ -133,15 +133,53 @@ class LoginTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-7: un usuario OAuth entra por login manual con la contraseña \"OAUTH_USER\"")
-    void usuarioOAuthConContrasenaFija() {
-        User oauthUser = new User("u-1", "Ana", EMAIL, passwordHasher.hash("OAUTH_USER"));
+    @DisplayName("S-7 corregido: un usuario OAuth viejo (hash de \"OAUTH_USER\") no entra con esa contraseña")
+    void usuarioOAuthViejo() {
+        for (String stored : new String[] {passwordHasher.hash("OAUTH_USER"), sha256Hex("OAUTH_USER")}) {
+            User oauthUser = new User("u-1", "Ana", EMAIL, stored);
+            when(captchaVerifier.verify("captcha")).thenReturn(true);
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(oauthUser));
+
+            assertTrue(login.login(EMAIL, "OAUTH_USER", "captcha").isEmpty());
+            assertEquals(stored, oauthUser.getPassword());
+        }
+        verifyNoInteractions(sessionStarter, notificationSender);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("S-7: un usuario OAuth nuevo (sin contraseña) no entra por login manual, con ninguna contraseña")
+    void usuarioOAuthSinContrasena() {
+        User oauthUser = new User("u-1", "Ana", EMAIL, null);
+        when(captchaVerifier.verify("captcha")).thenReturn(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(oauthUser));
+
+        assertTrue(login.login(EMAIL, "OAUTH_USER", "captcha").isEmpty());
+        assertTrue(login.login(EMAIL, "", "captcha").isEmpty());
+        assertTrue(login.login(EMAIL, null, "captcha").isEmpty());
+        verifyNoInteractions(sessionStarter, notificationSender);
+        // Mismo costo que una contraseña incorrecta: compara contra el hash de relleno.
+        verify(passwordHasher, atLeastOnce()).matches(eq("OAUTH_USER"), startsWith("pbkdf2-sha256$"));
+    }
+
+    @Test
+    @DisplayName("S-7: si el usuario OAuth pone una contraseña real con \"olvidé mi contraseña\", entra con ella")
+    void usuarioOAuthConContrasenaPropia() {
+        User oauthUser = new User("u-1", "Ana", EMAIL, passwordHasher.hash("MiClave2026"));
         when(captchaVerifier.verify("captcha")).thenReturn(true);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(oauthUser));
         stubPendingSession(oauthUser);
 
-        assertTrue(login.login(EMAIL, "OAUTH_USER", "captcha").isPresent());
-        verify(notificationSender).send(eq(EMAIL), contains("001234"));
+        assertTrue(login.login(EMAIL, "MiClave2026", "captcha").isPresent());
+    }
+
+    private static String sha256Hex(String raw) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Nested

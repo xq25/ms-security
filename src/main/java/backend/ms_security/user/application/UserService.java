@@ -73,6 +73,15 @@ public class UserService {
     }
 
     /**
+     * Usuario de un proveedor externo (OAuth): sin contraseña, así que el login manual no le sirve (ADR-014, S-7).
+     * Si quiere entrar con contraseña, usa "olvidé mi contraseña".
+     */
+    public User createWithoutPassword(User newUser) {
+        newUser.setPassword(null);
+        return this.theUserRepository.save(newUser);
+    }
+
+    /**
      * Actualiza nombre y correo. Ignora la contraseña si llega: el front reenviaba el hash y guardar el perfil
      * cambiaba la contraseña (ADR-009, P-4). La contraseña se cambia con changePassword.
      */

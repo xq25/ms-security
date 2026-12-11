@@ -15,9 +15,6 @@ import java.util.Optional;
 @Service
 public class LoginOAuth {
 
-    // BUG CONOCIDO S-7: los usuarios OAuth quedan con esta contraseña y pueden entrar por el login manual.
-    static final String OAUTH_PASSWORD = "OAUTH_USER";
-
     private final ExternalIdentityVerifier identityVerifier;
     private final UserRepository userRepository;
     private final UserService userService;
@@ -53,8 +50,8 @@ public class LoginOAuth {
         User newUser = new User();
         newUser.setEmail(identity.email());
         newUser.setName(identity.name() != null ? identity.name() : identity.email());
-        newUser.setPassword(OAUTH_PASSWORD);
-        User created = this.userService.create(newUser);
+        // Sin contraseña (ADR-014, S-7): antes quedaba el hash de "OAUTH_USER" y servía en el login manual.
+        User created = this.userService.createWithoutPassword(newUser);
         this.profileService.createEmptyFor(created);
         return created;
     }
