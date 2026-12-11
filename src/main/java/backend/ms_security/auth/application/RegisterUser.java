@@ -5,17 +5,22 @@ import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.domain.exception.DomainException;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Registro público: usuario, rol por defecto, perfil vacío, sesión y correo de bienvenida. */
 @Service
 public class RegisterUser {
+
+    private static final Logger log = LoggerFactory.getLogger(RegisterUser.class);
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -72,7 +77,12 @@ public class RegisterUser {
         String body = "Hola " + newUser.getName() + ",\n\n"
                 + "Gracias por registrarte en nuestra plataforma.\n"
                 + "El equipo de MS Security";
-        this.notificationSender.send(newUser.getEmail(), body);
+        try {
+            this.notificationSender.send(newUser.getEmail(), body);
+        } catch (ExternalServiceException e) {
+            // La bienvenida es informativa: su fallo no deshace el registro (ADR-007).
+            log.warn("No se pudo enviar el correo de bienvenida");
+        }
         return session;
     }
 }

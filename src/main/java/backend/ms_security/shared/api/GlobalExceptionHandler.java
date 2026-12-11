@@ -1,6 +1,7 @@
 package backend.ms_security.shared.api;
 
 import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiResponse<Void>> conflict(ConflictException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(e.getMessage()));
+    }
+
+    /** Un servicio externo no respondió (ADR-007). */
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ApiResponse<Void>> externalService(ExternalServiceException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.error(e.getMessage()));
     }
 
     @ExceptionHandler(InvalidRequestException.class)

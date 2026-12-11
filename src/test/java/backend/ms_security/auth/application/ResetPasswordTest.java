@@ -4,6 +4,7 @@ import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.application.port.out.TokenIssuer;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.auth.domain.Session;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -71,6 +73,16 @@ class ResetPasswordTest {
             resetPassword.request(EMAIL);
 
             verify(notificationSender).send(eq(EMAIL), contains("http://localhost:4200/reset-password?token=reset-token"));
+        }
+
+        @Test
+        @DisplayName("ADR-007: si el envío falla no lanza error (la respuesta no revela si el correo existe)")
+        void envioFallido() {
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
+            doThrow(new ExternalServiceException("caído")).when(notificationSender).send(eq(EMAIL), anyString());
+
+            assertDoesNotThrow(() -> resetPassword.request(EMAIL));
         }
 
         @Test

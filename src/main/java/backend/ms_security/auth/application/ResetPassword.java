@@ -4,6 +4,7 @@ import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.application.port.out.TokenIssuer;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.auth.domain.Session;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
@@ -48,7 +49,10 @@ public class ResetPassword {
         this.resetTokenExpiration = resetTokenExpiration;
     }
 
-    /** Envía el enlace solo si el correo existe. El controlador responde lo mismo en ambos casos. */
+    /**
+     * Envía el enlace solo si el correo existe. El controlador responde lo mismo en ambos casos, y también si el envío
+     * falla: un error distinto revelaría qué correos están registrados (ADR-007). El fallo solo queda en el log.
+     */
     public void request(String email) {
         this.userRepository.findByEmail(email).ifPresent(user -> {
             String resetToken = this.tokenIssuer.issueTemporal(user, this.resetTokenExpiration);
@@ -60,7 +64,11 @@ public class ResetPassword {
                     + "⚠️ Este enlace expira en 5 minutos.\n\n"
                     + "Si no solicitaste esto, ignora este mensaje.\n\n"
                     + "El equipo de MS Security";
-            this.notificationSender.send(email, body);
+            try {
+                this.notificationSender.send(email, body);
+            } catch (ExternalServiceException e) {
+                log.warn("No se pudo enviar el enlace de recuperación de contraseña");
+            }
         });
     }
 

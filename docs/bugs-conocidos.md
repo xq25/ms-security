@@ -39,7 +39,7 @@ Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13
 
 | Código | Comportamiento actual | Prueba | Se corrige con | Estado |
 |---|---|---|---|---|
-| B-1 | Si ms-clasificator falla, `existRelation` devuelve `false` y el usuario se puede borrar aunque tenga relación clínica | `MsClasificatorClientTest` | [ADR-007](adr/ADR-007-puertos-hacia-servicios-externos.md) (falla con 503) | Pendiente |
+| B-1 | Si ms-clasificator falla, `existRelation` devolvía `false` y el usuario se podía borrar aunque tuviera relación clínica. Ahora el borrado responde 503 y no borra nada | `MsClasificatorClientTest`, `UserServiceTest` | [ADR-007](adr/ADR-007-puertos-hacia-servicios-externos.md) | **Corregido** (`fix/servicios-externos-503`) |
 | B-2 | El enlace del correo de reset apunta siempre a `http://localhost:4200` | `ResetPasswordTest` | Pendiente de decisión (URL del front por configuración) | Pendiente |
 | B-3 | `addRolePermission` no impide asignar dos veces el mismo permiso a un rol | `RolePermissionServiceTest` | Pendiente de decisión | Pendiente |
 | B-4 | `POST /api/user-role/user/{u}/role/{r}` con un rol que el usuario ya tiene responde `404` (debería ser `409`) | `UserRoleControllerTest` | Cambiar a `ConflictException` (cambia el código que ve el front) | Pendiente — **nuevo** |

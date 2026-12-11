@@ -6,6 +6,7 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.domain.Session;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -76,6 +78,15 @@ class RegisterUserTest {
         verify(profileService).createEmptyFor(storedUser);
         verify(sessionStarter).startActive(storedUser);
         verify(notificationSender).send(eq(EMAIL), contains("Gracias por registrarte"));
+    }
+
+    @Test
+    @DisplayName("ADR-007: si el correo de bienvenida falla, el registro igual responde la sesión")
+    void bienvenidaFallida() {
+        Session session = stubSuccessfulRegister();
+        doThrow(new ExternalServiceException("caído")).when(notificationSender).send(eq(EMAIL), anyString());
+
+        assertSame(session, registerUser.register(newUser));
     }
 
     @Test

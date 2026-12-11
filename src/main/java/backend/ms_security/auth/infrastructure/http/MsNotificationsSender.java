@@ -1,10 +1,12 @@
 package backend.ms_security.auth.infrastructure.http;
 
 import backend.ms_security.auth.application.port.out.NotificationSender;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
@@ -28,6 +30,8 @@ public class MsNotificationsSender implements NotificationSender {
      * Llama al microservicio de notificaciones para enviar un correo.
      * @param email      Destinatario
      * @param body       Cuerpo del mensaje
+     * @throws ExternalServiceException si ms-notifications no responde o responde con error; cada caso de uso
+     *                                  decide si eso hace fallar la operación (ADR-007)
      */
     @Override
     public void send(String email, String body) {
@@ -44,9 +48,10 @@ public class MsNotificationsSender implements NotificationSender {
 
             log.info("Correo enviado a {}", maskEmail(email));
 
-        } catch (Exception e) {
+        } catch (RestClientException e) {
             // Solo el tipo de error: el mensaje puede traer la respuesta del servicio, que podría incluir el código 2FA (S-8).
             log.warn("Error al enviar correo a {}: {}", maskEmail(email), e.getClass().getSimpleName());
+            throw new ExternalServiceException("No fue posible enviar el correo. Intenta más tarde.");
         }
     }
 

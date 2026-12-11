@@ -95,6 +95,16 @@ class SessionStarterTest {
     }
 
     @Test
+    @DisplayName("discard borra la sesión")
+    void descarta() {
+        Session session = new Session("s-1", TOKEN, EXPIRY, "001234", user);
+
+        starter.discard(session);
+
+        verify(sessionRepository).delete(session);
+    }
+
+    @Test
     @DisplayName("BUG CONOCIDO S-5: startWithToken (enlace de reset) guarda una sesión activa con el token recibido")
     void conTokenExistente() {
         when(tokenVerifier.expirationOf("reset-token")).thenReturn(Optional.of(EXPIRY));

@@ -5,6 +5,7 @@ import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
 import backend.ms_security.auth.application.port.out.SecondFactorCodeGenerator;
 import backend.ms_security.auth.domain.Session;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
@@ -40,7 +41,12 @@ public class Login {
         this.notificationSender = notificationSender;
     }
 
-    /** Vacío si el captcha, el correo o la contraseña no son válidos. Devuelve solo el id de la sesión pendiente. */
+    /**
+     * Vacío si el captcha, el correo o la contraseña no son válidos. Devuelve solo el id de la sesión pendiente.
+     *
+     * @throws ExternalServiceException (503) si reCAPTCHA no responde, o si el código no se pudo enviar; en ese caso
+     *                                  la sesión pendiente se borra para que nadie pueda activarla (ADR-007)
+     */
     public Optional<Session> login(String email, String password, String captchaToken) {
         if (!this.captchaVerifier.verify(captchaToken)) {
             log.warn("Captcha inválido o score bajo");
@@ -60,7 +66,14 @@ public class Login {
                 + "⚠️ Este código expira en 5 minutos.\n\n"
                 + "Si no solicitaste esto, ignora este mensaje.\n\n"
                 + "El equipo de MS Security";
-        this.notificationSender.send(user.getEmail(), body);
+        try {
+            this.notificationSender.send(user.getEmail(), body);
+        } catch (ExternalServiceException e) {
+            // Borrarla, no solo marcarla inactiva: una sesión pendiente ya está inactiva y VerifySecondFactor la
+            // activaría con el código correcto, que se podría adivinar (S-4).
+            this.sessionStarter.discard(pending);
+            throw new ExternalServiceException("No fue posible enviar el código de verificación. Intenta más tarde.");
+        }
 
         // Al cliente solo le llega el id: el token se entrega al verificar el código.
         return Optional.of(new Session(pending.getId()));

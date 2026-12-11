@@ -42,6 +42,11 @@ class SessionStarter {
         return this.save(new Session(token, this.expirationOf(token)), user);
     }
 
+    /** Borra una sesión que no llegó a usarse (login cuyo código 2FA no se pudo enviar, ADR-007). */
+    void discard(Session session) {
+        this.sessionRepository.delete(session);
+    }
+
     private Date expirationOf(String token) {
         return this.tokenVerifier.expirationOf(token).orElse(null);
     }
