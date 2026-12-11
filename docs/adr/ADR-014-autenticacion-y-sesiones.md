@@ -80,6 +80,20 @@ Seis ramas, en este orden:
   - Código vencido o quinto intento fallido: borra la sesión pendiente y lanza `UnauthorizedException`, nueva en `shared/domain/exception` y que responde 401 en `GlobalExceptionHandler`.
 - **Límite:** peticiones simultáneas podrían superar los 5 intentos por poco, porque el contador no es atómico. El límite de peticiones por IP es S-12 (fase 7).
 
+**S-3 (`fix/s3-token-con-sesion`):**
+- **Emisión:**
+  - `TokenIssuer.issue(user, sessionId)` agrega el claim `sid`. `TokenVerifier.sessionIdFrom` lo lee.
+  - `SessionStarter` guarda primero la sesión, para tener su id, y después emite el token y lo guarda en ella. Son dos escrituras por login.
+- **Validación:** `AuthorizationService.resolveUser` exige que la sesión del `sid`:
+  - exista;
+  - esté activa (2FA superado y sin logout);
+  - guarde ese mismo token.
+
+  Es una lectura por `_id`. Si falla, la decisión es `INVALID_TOKEN`: 401 en el interceptor, y `userId: null` para ms-clasificator.
+- **Logout:** ya revoca el token.
+- **Tokens anteriores a esta rama:** no llevan `sid` y dejan de servir; todos inician sesión de nuevo. El front ya responde a un 401 cerrando la sesión.
+- **Hueco temporal hasta `fix/s5-reset-limitado`:** la sesión de `get-temporal-session` guarda el token del correo, que no lleva `sid`, así que ese token no pasa la autorización y el reset no puede cambiar la contraseña. S-5 lo reemplaza por una sesión con su propio token. El reset ya estaba bloqueado por F-3, y la rama base no pasa a `main` hasta cerrar la fase.
+
 ## Alternativas consideradas
 - **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.
 - **Mantener el reset como sesión completa.** Se descarta: un enlace de correo daría acceso a todo.

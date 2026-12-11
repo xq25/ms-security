@@ -57,17 +57,20 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
         return Keys.hmacShaKeyFor(bytes);
     }
 
+    /** Claim con el id de la sesión (ADR-014, S-3). */
+    static final String SESSION_ID_CLAIM = "sid";
+
     @Override
-    public String issue(User user) {
-        return buildToken(user, expiration);
+    public String issue(User user, String sessionId) {
+        return buildToken(user, sessionId, expiration);
     }
 
     @Override
     public String issueTemporal(User user, long expirationMs) {
-        return buildToken(user, expirationMs);
+        return buildToken(user, null, expirationMs);
     }
 
-    private String buildToken(User user, long expirationMs) {
+    private String buildToken(User user, String sessionId, long expirationMs) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationMs);
 
@@ -75,6 +78,9 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
         claims.put("id", user.getId());
         claims.put("name", user.getName());
         claims.put("email", user.getEmail());
+        if (sessionId != null) {
+            claims.put(SESSION_ID_CLAIM, sessionId);
+        }
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -83,6 +89,15 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
                 .setExpiration(expiryDate)
                 .signWith(secretKey)
                 .compact();
+    }
+
+    @Override
+    public Optional<String> sessionIdFrom(String token) {
+        try {
+            return Optional.ofNullable(parse(token).getBody().get(SESSION_ID_CLAIM, String.class));
+        } catch (Exception e) {
+            return Optional.empty();
+        }
     }
 
     @Override

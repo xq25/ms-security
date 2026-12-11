@@ -7,7 +7,9 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
+import backend.ms_security.auth.domain.Session;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
@@ -35,17 +37,20 @@ public class AuthorizationService {
     private final RolePermissionRepository theRolePermissionRepository;
 
     private final UserRoleRepository theUserRoleRepository;
+    private final SessionRepository sessionRepository;
 
     public AuthorizationService(TokenVerifier tokenVerifier,
             PermissionRepository thePermissionRepository,
             UserRepository theUserRepository,
             RolePermissionRepository theRolePermissionRepository,
-            UserRoleRepository theUserRoleRepository) {
+            UserRoleRepository theUserRoleRepository,
+            SessionRepository sessionRepository) {
         this.tokenVerifier = tokenVerifier;
         this.thePermissionRepository = thePermissionRepository;
         this.theUserRepository = theUserRepository;
         this.theRolePermissionRepository = theRolePermissionRepository;
         this.theUserRoleRepository = theUserRoleRepository;
+        this.sessionRepository = sessionRepository;
     }
 
     /**
@@ -99,23 +104,29 @@ public class AuthorizationService {
     }
 
     /**
-     * Usuario del token, leído de la base para traer sus relaciones; null si no hay token, si es inválido
-     * o si el usuario ya no existe. S-8: nunca se registra el token (ADR-015).
+     * Usuario del token, leído de la base para traer sus relaciones. null si no hay token, si es inválido, si el
+     * usuario ya no existe o si el token no corresponde a una sesión viva (ADR-014, S-3): la sesión del sid debe
+     * existir, estar activa (2FA superado, sin logout) y guardar este mismo token. S-8: nunca se registra el token.
      */
     User resolveUser(String token) {
-        if (token == null) {
+        if (token == null || !this.tokenVerifier.isValid(token)) {
             return null;
         }
-
-        boolean validToken = this.tokenVerifier.isValid(token);
-        if (validToken) {
-            log.debug("Token válido");
-        }
-
         User theUserFromToken = this.tokenVerifier.userFrom(token).orElse(null);
-        if (theUserFromToken != null && validToken) {
-            return this.theUserRepository.findById(theUserFromToken.getId()).orElse(null);
+        if (theUserFromToken == null || !this.isLiveSession(token)) {
+            return null;
         }
-        return null;
+        log.debug("Token válido con sesión activa");
+        return this.theUserRepository.findById(theUserFromToken.getId()).orElse(null);
+    }
+
+    private boolean isLiveSession(String token) {
+        String sessionId = this.tokenVerifier.sessionIdFrom(token).orElse(null);
+        Session session = sessionId == null ? null : this.sessionRepository.findById(sessionId).orElse(null);
+        boolean live = session != null && session.isActive() && token.equals(session.getToken());
+        if (!live) {
+            log.debug("El token no corresponde a una sesión activa");
+        }
+        return live;
     }
 }

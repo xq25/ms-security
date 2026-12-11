@@ -48,7 +48,7 @@ class JjwtTokenAdapterTest {
         @Test
         @DisplayName("el token lleva id, nombre y correo, y se reconstruye el usuario sin contraseña")
         void reconstruyeUsuario() {
-            String token = jwtService.issue(user);
+            String token = jwtService.issue(user, "s-1");
 
             User fromToken = jwtService.userFrom(token).orElseThrow();
 
@@ -59,18 +59,37 @@ class JjwtTokenAdapterTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-3: el token no lleva roles ni id de sesión")
-        void sinRolesNiSesion() {
-            Claims claims = claimsOf(jwtService.issue(user));
+        @DisplayName("S-3 corregido: el token lleva el id de su sesión (sid), y no lleva roles")
+        void conSesion() {
+            Claims claims = claimsOf(jwtService.issue(user, "s-1"));
 
-            assertEquals(Set.of("id", "name", "email", "sub", "iat", "exp"), claims.keySet());
+            assertEquals(Set.of("id", "name", "email", "sid", "sub", "iat", "exp"), claims.keySet());
+            assertEquals("s-1", jwtService.sessionIdFrom(jwtService.issue(user, "s-1")).orElseThrow());
+        }
+
+        @Test
+        @DisplayName("el token del enlace de reset (issueTemporal) no lleva sesión")
+        void temporalSinSesion() {
+            String token = jwtService.issueTemporal(user, 300_000L);
+
+            assertTrue(jwtService.isValid(token));
+            assertTrue(jwtService.sessionIdFrom(token).isEmpty());
+        }
+
+        @Test
+        @DisplayName("sessionIdFrom: vacío con un token vencido, de otra clave o que no es JWT")
+        void sessionIdInvalido() {
+            JjwtTokenAdapter other = new JjwtTokenAdapter("b".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES), ONE_HOUR);
+
+            assertTrue(jwtService.sessionIdFrom("no-es-un-jwt").isEmpty());
+            assertTrue(other.sessionIdFrom(jwtService.issue(user, "s-1")).isEmpty());
         }
 
         @Test
         @DisplayName("vence según jwt.expiration")
         void vencimiento() {
             long before = System.currentTimeMillis();
-            Date expiration = jwtService.expirationOf(jwtService.issue(user)).orElseThrow();
+            Date expiration = jwtService.expirationOf(jwtService.issue(user, "s-1")).orElseThrow();
 
             long delta = expiration.getTime() - before;
             assertTrue(delta > ONE_HOUR - 5_000 && delta <= ONE_HOUR + 1_000, "delta=" + delta);
@@ -94,7 +113,7 @@ class JjwtTokenAdapterTest {
         @Test
         @DisplayName("un token recién emitido es válido")
         void valido() {
-            assertTrue(jwtService.isValid(jwtService.issue(user)));
+            assertTrue(jwtService.isValid(jwtService.issue(user, "s-1")));
         }
 
         @Test
@@ -117,7 +136,7 @@ class JjwtTokenAdapterTest {
         @Test
         @DisplayName("S-2 corregido: otra instancia (otro arranque) con la misma clave reconoce el token")
         void mismaClaveOtraInstancia() {
-            String token = jwtService.issue(user);
+            String token = jwtService.issue(user, "s-1");
 
             JjwtTokenAdapter otherStart = newJwtService();
 
@@ -128,7 +147,7 @@ class JjwtTokenAdapterTest {
         @Test
         @DisplayName("con otra clave (rotación) el token deja de servir")
         void otraClave() {
-            String token = jwtService.issue(user);
+            String token = jwtService.issue(user, "s-1");
 
             JjwtTokenAdapter rotated = new JjwtTokenAdapter("b".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES), ONE_HOUR);
 

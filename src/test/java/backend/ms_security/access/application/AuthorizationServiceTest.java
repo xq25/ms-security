@@ -8,6 +8,8 @@ import backend.ms_security.access.application.port.out.PermissionRepository;
 import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
+import backend.ms_security.auth.domain.Session;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Date;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,6 +44,7 @@ class AuthorizationServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private RolePermissionRepository rolePermissionRepository;
     @Mock private UserRoleRepository userRoleRepository;
+    @Mock private SessionRepository sessionRepository;
 
     @InjectMocks private AuthorizationService authorizationService;
 
@@ -57,9 +61,20 @@ class AuthorizationServiceTest {
     }
 
     private void tokenValido() {
+        tokenConSesion(activeSession(TOKEN));
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+    }
+
+    /** Token con firma válida, del usuario de prueba y con sid "s-1"; la sesión guardada es la que se pasa. */
+    private void tokenConSesion(Session stored) {
         when(tokenVerifier.isValid(TOKEN)).thenReturn(true);
         when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(tokenVerifier.sessionIdFrom(TOKEN)).thenReturn(Optional.of("s-1"));
+        when(sessionRepository.findById("s-1")).thenReturn(Optional.ofNullable(stored));
+    }
+
+    private Session activeSession(String token) {
+        return new Session("s-1", token, new Date(System.currentTimeMillis() + 3_600_000), null, user);
     }
 
     @Test
@@ -111,7 +126,6 @@ class AuthorizationServiceTest {
     @Test
     void tokenInvalido_devuelveInvalidTokenSinUsuario() {
         when(tokenVerifier.isValid(TOKEN)).thenReturn(false);
-        when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.empty());
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/patients/12", "GET");
 
@@ -167,26 +181,86 @@ class AuthorizationServiceTest {
         }
     }
 
-    @Test
-    @DisplayName("BUG CONOCIDO S-3: un token válido basta: no se consulta la sesión (ni si se cerró ni si pasó el 2FA)")
-    void noConsultaLaSesion() {
-        tokenValido();
+    @Nested
+    @DisplayName("S-3 corregido: el token debe corresponder a una sesión viva (ADR-014)")
+    class SesionViva {
 
-        User result = authorizationService.resolveUser(TOKEN);
+        @Test
+        @DisplayName("sesión activa con el mismo token: hay usuario (una lectura de sesión por id)")
+        void sesionActiva() {
+            tokenValido();
 
-        assertEquals(USER_ID, result.getId());
-        verify(tokenVerifier).isValid(TOKEN);
-        verify(tokenVerifier).userFrom(TOKEN);
-        verify(userRepository).findById(USER_ID);
-        verifyNoMoreInteractions(tokenVerifier, userRepository);
-        verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
+            assertEquals(USER_ID, authorizationService.resolveUser(TOKEN).getId());
+            verify(sessionRepository).findById("s-1");
+            verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
+        }
+
+        @Test
+        @DisplayName("sesión cerrada (logout): no hay usuario, aunque el token no haya vencido")
+        void sesionCerrada() {
+            Session closed = activeSession(TOKEN);
+            closed.setActive(false);
+            tokenConSesion(closed);
+
+            assertNull(authorizationService.resolveUser(TOKEN));
+            verifyNoInteractions(userRepository);
+        }
+
+        @Test
+        @DisplayName("sesión pendiente de 2FA: el token del login no sirve hasta validar el código")
+        void sesionPendiente2FA() {
+            Session pending = new Session(TOKEN, new Date(), "123456");
+            pending.setId("s-1");
+            tokenConSesion(pending);
+
+            assertNull(authorizationService.resolveUser(TOKEN));
+        }
+
+        @Test
+        @DisplayName("sesión borrada (código vencido, intentos agotados): no hay usuario")
+        void sesionBorrada() {
+            tokenConSesion(null);
+
+            assertNull(authorizationService.resolveUser(TOKEN));
+        }
+
+        @Test
+        @DisplayName("la sesión guarda otro token: no hay usuario")
+        void otroToken() {
+            tokenConSesion(activeSession("otro-token"));
+
+            assertNull(authorizationService.resolveUser(TOKEN));
+        }
+
+        @Test
+        @DisplayName("token sin sid (emitido antes de esta rama, o el del enlace de reset): no hay usuario")
+        void sinSid() {
+            when(tokenVerifier.isValid(TOKEN)).thenReturn(true);
+            when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
+            when(tokenVerifier.sessionIdFrom(TOKEN)).thenReturn(Optional.empty());
+
+            assertNull(authorizationService.resolveUser(TOKEN));
+            verifyNoInteractions(sessionRepository, userRepository);
+        }
+
+        @Test
+        @DisplayName("evaluate con sesión cerrada: INVALID_TOKEN (ms-clasificator recibe userId null y responde 401)")
+        void evaluateSesionCerrada() {
+            Session closed = activeSession(TOKEN);
+            closed.setActive(false);
+            tokenConSesion(closed);
+
+            AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users", "GET");
+
+            assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult());
+            assertNull(decision.getUser());
+        }
     }
 
     @Test
-    @DisplayName("token vigente pero de un usuario borrado: no hay usuario")
+    @DisplayName("token vigente con sesión activa, pero de un usuario borrado: no hay usuario")
     void usuarioBorrado() {
-        when(tokenVerifier.isValid(TOKEN)).thenReturn(true);
-        when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
+        tokenConSesion(activeSession(TOKEN));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
 
         assertNull(authorizationService.resolveUser(TOKEN));
