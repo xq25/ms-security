@@ -2,9 +2,6 @@ package backend.ms_security.auth.application;
 
 import backend.ms_security.access.application.RoleService;
 import backend.ms_security.access.application.UserRoleService;
-import backend.ms_security.access.application.ValidationResult;
-import backend.ms_security.access.application.ValidatorsService;
-import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.domain.Session;
@@ -32,7 +29,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Date;
 import java.util.Optional;
@@ -67,7 +63,6 @@ class SecurityServiceTest {
     @Mock private CaptchaVerifier captchaVerifier;
     @Mock private ProfileService profileService;
     @Mock private NotificationSender notificationSender;
-    @Mock private ValidatorsService validatorsService;
     @Mock private UserRoleService userRoleService;
     @Mock private RoleService roleService;
 
@@ -78,7 +73,7 @@ class SecurityServiceTest {
     @BeforeEach
     void setUp() {
         securityService = new SecurityService(userService, passwordHasher, tokenIssuer, tokenVerifier, codeGenerator,
-                sessionService, identityVerifier, captchaVerifier, profileService, notificationSender, validatorsService,
+                sessionService, identityVerifier, captchaVerifier, profileService, notificationSender,
                 userRoleService, roleService, 300_000L, "r-patient");
         storedUser = new User(USER_ID, "Ana", EMAIL, passwordHasher.hash("Clave123"));
     }
@@ -525,55 +520,6 @@ class SecurityServiceTest {
                 assertNull(securityService.validatecode2FA(String.format("%06d", 5000 + i), "s-1"));
             }
             assertNotNull(securityService.validatecode2FA("001234", "s-1"));
-        }
-    }
-
-    @Nested
-    @DisplayName("permissionsValidation")
-    class PermissionsValidation {
-
-        private final HttpServletRequest request = new MockHttpServletRequest();
-
-        private Permission permission() {
-            Permission permission = new Permission();
-            permission.setUrl("/api/patients/12");
-            return permission;
-        }
-
-        @Test
-        @DisplayName("permitido: success=true, data=true")
-        void permitido() {
-            when(validatorsService.validationRolePermission(request, "/api/patients/12", null)).thenReturn(ValidationResult.SUCCESS);
-
-            ApiResponse<Boolean> response = securityService.permissionsValidation(request, permission());
-
-            assertTrue(response.isSuccess());
-            assertTrue(response.getData());
-            assertEquals("Permiso concedido", response.getMessage());
-        }
-
-        @Test
-        @DisplayName("denegado: success=true, data=false")
-        void denegado() {
-            when(validatorsService.validationRolePermission(request, "/api/patients/12", null)).thenReturn(ValidationResult.PERMISSION_DENIED);
-
-            ApiResponse<Boolean> response = securityService.permissionsValidation(request, permission());
-
-            assertTrue(response.isSuccess());
-            assertFalse(response.getData());
-            assertEquals("Permiso denegado", response.getMessage());
-        }
-
-        @Test
-        @DisplayName("token inválido: success=true, data=false")
-        void tokenInvalido() {
-            when(validatorsService.validationRolePermission(request, "/api/patients/12", null)).thenReturn(ValidationResult.INVALID_TOKEN);
-
-            ApiResponse<Boolean> response = securityService.permissionsValidation(request, permission());
-
-            assertTrue(response.isSuccess());
-            assertFalse(response.getData());
-            assertEquals("Token inválido o usuario no encontrado", response.getMessage());
         }
     }
 }

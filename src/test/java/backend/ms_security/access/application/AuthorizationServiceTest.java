@@ -19,7 +19,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +31,7 @@ import static org.mockito.Mockito.*;
  * Pruebas de la regla de permisos compartida por permissions-validation y authorize (ADR-014).
  */
 @ExtendWith(MockitoExtension.class)
-class ValidatorsServiceTest {
+class AuthorizationServiceTest {
 
     private static final String TOKEN = "token-de-prueba";
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
@@ -43,18 +42,14 @@ class ValidatorsServiceTest {
     @Mock private RolePermissionRepository rolePermissionRepository;
     @Mock private UserRoleRepository userRoleRepository;
 
-    @InjectMocks private ValidatorsService validatorsService;
+    @InjectMocks private AuthorizationService authorizationService;
 
-    private MockHttpServletRequest request;
     private User user;
     private Role patientRole;
     private Permission permission;
 
     @BeforeEach
     void setUp() {
-        request = new MockHttpServletRequest();
-        request.addHeader("Authorization", "Bearer " + TOKEN);
-
         user = new User(USER_ID, "Paciente Prueba", "paciente@test.local", null);
         patientRole = new Role("r-patient", "Patient", "Paciente");
         permission = new Permission();
@@ -74,13 +69,11 @@ class ValidatorsServiceTest {
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
         when(rolePermissionRepository.findByRoleIdAndPermissionId("r-patient", "p-1")).thenReturn(Optional.ofNullable(new RolePermission()));
 
-        AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/patients/12", "GET");
+        AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/patients/12", "GET");
 
         assertEquals(ValidationResult.SUCCESS, decision.getResult());
         assertEquals(USER_ID, decision.getUser().getId());
         assertEquals(List.of("Patient"), decision.getRoleNames());
-        // permissions-validation sigue respondiendo lo mismo
-        assertEquals(ValidationResult.SUCCESS, validatorsService.validationRolePermission(request, "/api/patients/12", "GET"));
     }
 
     @Test
@@ -95,7 +88,7 @@ class ValidatorsServiceTest {
         ));
         when(rolePermissionRepository.findByRoleIdAndPermissionId(anyString(), anyString())).thenReturn(Optional.ofNullable(null));
 
-        AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/users", "GET");
+        AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users", "GET");
 
         assertEquals(ValidationResult.PERMISSION_DENIED, decision.getResult());
         assertEquals(USER_ID, decision.getUser().getId());
@@ -108,7 +101,7 @@ class ValidatorsServiceTest {
         when(permissionRepository.findByUrlAndMethod("/api/no-existe", "GET")).thenReturn(Optional.ofNullable(null));
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
 
-        AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/no-existe", "GET");
+        AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/no-existe", "GET");
 
         assertEquals(ValidationResult.PERMISSION_DENIED, decision.getResult());
         assertEquals(List.of("Patient"), decision.getRoleNames());
@@ -120,7 +113,7 @@ class ValidatorsServiceTest {
         when(tokenVerifier.isValid(TOKEN)).thenReturn(false);
         when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.empty());
 
-        AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/patients/12", "GET");
+        AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/patients/12", "GET");
 
         assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult());
         assertNull(decision.getUser());
@@ -129,9 +122,8 @@ class ValidatorsServiceTest {
     }
 
     @Test
-    void sinHeaderAuthorization_devuelveInvalidToken() {
-        AuthorizationDecision decision = validatorsService.evaluateRolePermission(
-                new MockHttpServletRequest(), "/api/patients/12", "GET");
+    void sinToken_devuelveInvalidToken() {
+        AuthorizationDecision decision = authorizationService.evaluate(null, "/api/patients/12", "GET");
 
         assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult());
         verifyNoInteractions(tokenVerifier);
@@ -145,7 +137,7 @@ class ValidatorsServiceTest {
 
         private void evaluarYVerificar(String url, String permisoBuscado) {
             tokenValido();
-            validatorsService.evaluateRolePermission(request, url, "GET");
+            authorizationService.evaluate(TOKEN, url, "GET");
             verify(permissionRepository).findByUrlAndMethod(permisoBuscado, "GET");
         }
 
@@ -180,7 +172,7 @@ class ValidatorsServiceTest {
     void noConsultaLaSesion() {
         tokenValido();
 
-        User result = validatorsService.getUser(request);
+        User result = authorizationService.resolveUser(TOKEN);
 
         assertEquals(USER_ID, result.getId());
         verify(tokenVerifier).isValid(TOKEN);
@@ -197,15 +189,15 @@ class ValidatorsServiceTest {
         when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
 
-        assertNull(validatorsService.getUser(request));
+        assertNull(authorizationService.resolveUser(TOKEN));
     }
 
     @Test
-    @DisplayName("S-8: no registra la cabecera Authorization ni el token en ningún nivel")
+    @DisplayName("S-8: no registra el token en ningún nivel")
     void noRegistraElToken() {
         tokenValido();
-        try (LogCapture logs = LogCapture.of(ValidatorsService.class)) {
-            validatorsService.getUser(request);
+        try (LogCapture logs = LogCapture.of(AuthorizationService.class)) {
+            authorizationService.resolveUser(TOKEN);
 
             assertFalse(logs.text().isEmpty(), "debe registrar algo para que la prueba tenga sentido");
             assertFalse(logs.text().contains(TOKEN), logs.text());
