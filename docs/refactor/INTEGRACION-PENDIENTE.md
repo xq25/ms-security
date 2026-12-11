@@ -1,0 +1,52 @@
+# Reintegración pendiente con el front, ms-clasificator e infraestructura
+
+Cambios que hacen falta **fuera de ms-security** para que todo quede enlazado después del refactor. Se aplican al final, en un trabajo aparte que recorre los repositorios, en el orden de abajo. Lo que solo se prueba a mano está en [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md).
+
+## Contexto para quien haga la integración
+
+- **Repositorios** (carpetas hermanas de `ms-security` en el entorno local):
+  - Front: `xq25/Image_Clasificator`, carpeta `demo-angular-nuevo` (Angular).
+  - ms-clasificator: `xq25/ms-clasificator`.
+  - Infraestructura: `nginx/nginx.conf` y `docker-compose.yml`.
+- **Contratos que no se tocan** sin ADR en ambos repositorios ([plan 7.1](PLAN-REFACTOR.md#71-interacción-con-ms-clasificator-impacto-mínimo)):
+  - `POST /api/public/security/authorize` (cuerpo, `data.allowed`, `data.userId`, `data.roles`).
+  - `getway/security/api/**` con la cabecera `secretKey`.
+  - La forma de `ApiResponse`: `{success, message, data, timestamp}`.
+- **Cuando una fila cambia un contrato,** las dos rutas, la vieja y la nueva, conviven hasta que nadie llame a la vieja.
+- **Orden sugerido:**
+  1. Lo que no depende de decisiones: I-1, F-1, F-2 y F-4.
+  2. Lo que espera una fase de ms-security: F-3 y F-5.
+  3. Lo que espera una decisión conjunta: C-1, C-2, C-3 y F-6.
+
+## Cómo se mantiene
+
+- Cada PR de ms-security que obligue a cambiar otro repositorio agrega su fila aquí, en el mismo PR. Lo mismo si encuentra algo roto del otro lado.
+- **Estado en ms-security:** `Hecho (#PR)`, la fase que lo hará, o `No cambia` cuando el cambio es solo del otro lado.
+- **Requisito:** lo que tiene que pasar antes de poder hacerlo (una fase, una decisión D-n, un ADR).
+- **Estado:** `Pendiente`, `Hecho (repo#PR)` o `Descartado (motivo)`.
+
+## Front
+
+| # | Cambio en el front | Por qué (ms-security) | Estado en ms-security | Requisito | Estado |
+|---|---|---|---|---|---|
+| F-1 | Distinguir 503 de 401. Hoy el login muestra siempre "Credenciales incorrectas o captcha inválido" y OAuth "No se pudo autenticar con …" (`side-login.component.ts:112`, `:146`, `:178`, `:210`). Con 503 se muestra `error.error.message`. Lo mismo al borrar un usuario | Los servicios externos caídos responden 503 con mensaje propio ([ADR-007](../adr/ADR-007-puertos-hacia-servicios-externos.md)) | Hecho (#26) | — | Pendiente |
+| F-2 | Quitar o corregir `security.ts:151` y `:159`, que llaman a `/api/public/security/user-exist/email/{email}` y `/user/email/{email}`: esas rutas no existen (están bajo `getway/security/api`, con `secretKey`, y no deben llamarse desde el navegador) | S-13 | No cambia | Confirmar si alguna pantalla las usa | Pendiente |
+| F-3 | El perfil deja de reenviar el hash de la contraseña (`profile.component.ts`), y "olvidé mi contraseña" (`forgot-password.component.ts`) usa la ruta nueva de cambio de contraseña en lugar de `PUT /api/users/{id}` | P-4, P-5 ([ADR-008](../adr/ADR-008-pertenencia-de-usuarios-y-perfiles.md), [ADR-009](../adr/ADR-009-la-contrasena-nunca-sale.md)) | Fase 4 | Fase 4 integrada | Pendiente |
+| F-4 | Dejar de enviar `defaultRoleId` en el registro (`side-register.component.ts:225`, `RegisterRequest.ts`) y quitar `securityRoles.patientRole` del `environment` si nada más lo usa. Opcional: el servidor ya lo ignora | S-1 ([ADR-014](../adr/ADR-014-autenticacion-y-sesiones.md)) | Hecho (#16) | — | Pendiente |
+| F-5 | Mostrar un mensaje genérico ante un 500, leyendo `ApiResponse.message` si ms-security pasa a responderlo | D-10 | Pendiente de decisión | D-10 | Pendiente |
+| F-6 | Registro de doctor y paciente: hoy el front llama a `register/doctor` y `register/patient` de ms-clasificator (`internal-services.service.ts:40`, `:48`), públicos y sin `secretKey`. Se adapta al flujo que se decida | D-9 | Según la decisión | [ADR-016](../adr/ADR-016-registros-publicos-de-ms-clasificator.md) aceptado, C-2 | Pendiente |
+
+## ms-clasificator
+
+| # | Cambio en ms-clasificator | Por qué (ms-security) | Estado en ms-security | Requisito | Estado |
+|---|---|---|---|---|---|
+| C-1 | Llamar a `gateway/security/api/**` en lugar de `getway/security/api/**` (error ortográfico) | [Plan, sección 10](PLAN-REFACTOR.md#10-mejoras-futuras) | Pendiente: publicar las dos rutas a la vez durante la transición | ADR en ambos repositorios; I-1 actualizado | Pendiente |
+| C-2 | Cerrar `POST /api/public/internal/register/doctor` y `/register/patient` (públicos y sin `secretKey`: permiten ligar cualquier `userId` y pedir el rol `doctor`/`patient`) | D-9, plan 4.3 | Según la decisión | ADR-016 aceptado | Pendiente |
+| C-3 | Exigir `secretKey` en `exist-relation/**` (opcional; hoy revela si un `userId` es doctor o paciente) | D-9, plan 4.3 | Pendiente: `MsClasificatorClient` tendría que enviar la cabecera | Decisión conjunta | Pendiente |
+
+## Infraestructura
+
+| # | Cambio | Por qué (ms-security) | Estado en ms-security | Requisito | Estado |
+|---|---|---|---|---|---|
+| I-1 | `nginx.conf`: la `location /api/security/` reenvía todo, incluido `/api/security/getway/security/api/**`. Bloquear esa ruta hacia afuera (por ejemplo, `location /api/security/getway/ { return 404; }`); ms-clasificator la llama por la red interna de Docker. Si se hace C-1, bloquear también `gateway` | S-10, S-14 ([ADR-015](../adr/ADR-015-endurecimiento.md)) | `secretKey` obligatoria y comparada en tiempo constante (#17) | Confirmar que nada externo llama a `getway` | Pendiente |
+| I-2 | Variable de entorno en `docker-compose.yml` con la URL pública del front, para el enlace del correo de recuperar contraseña | B-2 (hoy el enlace apunta siempre a `http://localhost:4200`) | Pendiente: leer la URL desde configuración | Decisión de B-2 | Pendiente |
