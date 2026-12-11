@@ -11,10 +11,10 @@ public class SecureRandomCodeGenerator implements SecondFactorCodeGenerator {
 
     private final SecureRandom random = new SecureRandom();
 
-    // BUG CONOCIDO (S-4, fase 5): solo 10 000 valores posibles, con formato de 6 dígitos.
+    /** 6 dígitos reales: 000000 a 999999, un millón de valores (ADR-014, S-4). */
     @Override
     public String generate() {
-        int code = random.nextInt(10000);
+        int code = random.nextInt(1_000_000);
         return String.format("%06d", code);
     }
 }

@@ -39,7 +39,7 @@ class SessionStarterTest {
 
     @BeforeEach
     void setUp() {
-        starter = new SessionStarter(tokenIssuer, tokenVerifier, sessionRepository);
+        starter = new SessionStarter(tokenIssuer, tokenVerifier, sessionRepository, 300_000L);
         user = new User("u-1", "Ana", "ana@test.local", "hash");
     }
 
@@ -80,18 +80,23 @@ class SessionStarterTest {
     }
 
     @Test
-    @DisplayName("startPendingSecondFactor (login) guarda una sesión inactiva con el código 2FA")
+    @DisplayName("startPendingSecondFactor (login) guarda una sesión inactiva con el código 2FA, que vence a los 5 minutos (S-4)")
     void pendiente2FA() {
         when(tokenIssuer.issue(user)).thenReturn(TOKEN);
         when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
         stubSaveAndReload();
+        long before = System.currentTimeMillis();
 
         starter.startPendingSecondFactor(user, "001234");
 
         Session saved = savedSession();
         assertFalse(saved.isActive());
         assertEquals("001234", saved.getCode2FA());
+        assertEquals(0, saved.getFailedAttempts());
         assertSame(user, saved.getUser());
+        long delta = saved.getCode2FAExpiration().getTime() - before;
+        assertTrue(delta >= 300_000 && delta <= 301_000, "delta=" + delta);
+        assertEquals(5, starter.secondFactorMinutes());
     }
 
     @Test

@@ -17,6 +17,10 @@ public class Session {
     private String token;
     private Date expiration;
     private String code2FA;
+    /** Vencimiento del código 2FA (ADR-014, S-4); null si la sesión no espera código. */
+    private Date code2FAExpiration;
+    /** Códigos 2FA incorrectos recibidos para esta sesión (ADR-014, S-4). */
+    private int failedAttempts;
     private boolean active;
 
     @DBRef

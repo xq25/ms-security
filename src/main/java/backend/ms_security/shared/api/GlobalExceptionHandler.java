@@ -3,6 +3,7 @@ package backend.ms_security.shared.api;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
+import backend.ms_security.shared.domain.exception.UnauthorizedException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ExternalServiceException.class)
     public ResponseEntity<ApiResponse<Void>> externalService(ExternalServiceException e) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.error(e.getMessage()));
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiResponse<Void>> unauthorized(UnauthorizedException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(e.getMessage()));
     }
 
     @ExceptionHandler(InvalidRequestException.class)
