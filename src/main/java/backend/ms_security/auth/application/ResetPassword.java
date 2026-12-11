@@ -1,6 +1,7 @@
 package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.application.port.out.NotificationSender;
+import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.auth.application.port.out.TokenIssuer;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.auth.domain.Session;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Recuperar contraseña, en dos pasos: enviar el enlace con un token temporal y abrir una sesión con ese token.
@@ -28,7 +30,7 @@ public class ResetPassword {
     private final UserRepository userRepository;
     private final TokenIssuer tokenIssuer;
     private final TokenVerifier tokenVerifier;
-    private final SessionService sessionService;
+    private final SessionRepository sessionRepository;
     private final SessionStarter sessionStarter;
     private final NotificationSender notificationSender;
     private final long resetTokenExpiration;
@@ -36,14 +38,14 @@ public class ResetPassword {
     public ResetPassword(UserRepository userRepository,
             TokenIssuer tokenIssuer,
             TokenVerifier tokenVerifier,
-            SessionService sessionService,
+            SessionRepository sessionRepository,
             SessionStarter sessionStarter,
             NotificationSender notificationSender,
             @Value("${rest.expiration}") long resetTokenExpiration) {
         this.userRepository = userRepository;
         this.tokenIssuer = tokenIssuer;
         this.tokenVerifier = tokenVerifier;
-        this.sessionService = sessionService;
+        this.sessionRepository = sessionRepository;
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
         this.resetTokenExpiration = resetTokenExpiration;
@@ -55,7 +57,8 @@ public class ResetPassword {
      */
     public void request(String email) {
         this.userRepository.findByEmail(email).ifPresent(user -> {
-            String resetToken = this.tokenIssuer.issueTemporal(user, this.resetTokenExpiration);
+            String resetToken = this.tokenIssuer.issuePasswordResetLink(user, UUID.randomUUID().toString(),
+                    this.resetTokenExpiration);
 
             String body = "Hola " + user.getName() + ",\n\n"
                     + "Recibimos una solicitud para restablecer tu contraseña.\n"
@@ -73,22 +76,26 @@ public class ResetPassword {
     }
 
     /**
-     * Convierte el token del enlace en una sesión. Vacío si el token es inválido o ya está en una sesión cerrada.
-     * BUG CONOCIDO S-5: la sesión es completa y activa, con todos los roles del usuario.
+     * Convierte el enlace del correo en una sesión de recuperar contraseña (ADR-014, S-5): solo permite
+     * PUT /api/users/{propio}/password, con un token propio. Vacío (401 "Token inválido o expirado") si el token no es
+     * un enlace de recuperar contraseña válido, si el enlace ya se usó o si el usuario ya no existe.
      */
     public Optional<Session> openTemporalSession(String token) {
+        String resetId = this.tokenVerifier.passwordResetIdFrom(token).orElse(null);
         User tokenUser = this.tokenVerifier.userFrom(token).orElse(null);
-        if (tokenUser == null) {
+        if (resetId == null || tokenUser == null) {
             return Optional.empty();
         }
 
-        if (this.sessionService.isTokenAlreadyUsed(token)) {
-            log.warn("Token ya utilizado, acceso denegado");
+        if (this.sessionRepository.existsByResetTokenId(resetId)) {
+            log.warn("Enlace de recuperación ya utilizado, acceso denegado");
             return Optional.empty();
         }
 
-        // Como antes: si el usuario ya no existe, la sesión queda sin usuario.
         User owner = this.userRepository.findById(tokenUser.getId()).orElse(null);
-        return Optional.of(this.sessionStarter.startWithToken(owner, token));
+        if (owner == null) {
+            return Optional.empty();
+        }
+        return Optional.of(this.sessionStarter.startPasswordReset(owner, resetId, this.resetTokenExpiration));
     }
 }

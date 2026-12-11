@@ -68,12 +68,26 @@ class JjwtTokenAdapterTest {
         }
 
         @Test
-        @DisplayName("el token del enlace de reset (issueTemporal) no lleva sesión")
-        void temporalSinSesion() {
-            String token = jwtService.issueTemporal(user, 300_000L);
+        @DisplayName("S-5: el token del enlace de reset lleva alcance password-reset y su id de un solo uso, pero no sesión")
+        void enlaceDeReset() {
+            String token = jwtService.issuePasswordResetLink(user, "jti-1", 300_000L);
 
             assertTrue(jwtService.isValid(token));
             assertTrue(jwtService.sessionIdFrom(token).isEmpty());
+            assertEquals("jti-1", jwtService.passwordResetIdFrom(token).orElseThrow());
+            assertEquals("password-reset", claimsOf(token).get("scope"));
+            assertEquals(user.getId(), jwtService.userFrom(token).orElseThrow().getId());
+        }
+
+        @Test
+        @DisplayName("S-5: un token de sesión no sirve como enlace de reset; uno vencido o de otra clave tampoco")
+        void noEsEnlaceDeReset() {
+            JjwtTokenAdapter other = new JjwtTokenAdapter("b".repeat(JjwtTokenAdapter.MIN_SECRET_BYTES), ONE_HOUR);
+
+            assertTrue(jwtService.passwordResetIdFrom(jwtService.issue(user, "s-1")).isEmpty());
+            assertTrue(jwtService.passwordResetIdFrom(jwtService.issuePasswordResetLink(user, "jti-1", -1_000L)).isEmpty());
+            assertTrue(other.passwordResetIdFrom(jwtService.issuePasswordResetLink(user, "jti-1", 300_000L)).isEmpty());
+            assertTrue(jwtService.passwordResetIdFrom("no-es-un-jwt").isEmpty());
         }
 
         @Test
@@ -96,10 +110,12 @@ class JjwtTokenAdapterTest {
         }
 
         @Test
-        @DisplayName("issueTemporal usa el vencimiento que se le pasa")
+        @DisplayName("issue con vencimiento propio (sesión de reset) usa el que se le pasa y lleva el sid")
         void tokenTemporal() {
             long before = System.currentTimeMillis();
-            Date expiration = jwtService.expirationOf(jwtService.issueTemporal(user, 300_000L)).orElseThrow();
+            String token = jwtService.issue(user, "s-2", 300_000L);
+            Date expiration = jwtService.expirationOf(token).orElseThrow();
+            assertEquals("s-2", jwtService.sessionIdFrom(token).orElseThrow());
 
             long delta = expiration.getTime() - before;
             assertTrue(delta > 295_000 && delta <= 301_000, "delta=" + delta);
@@ -119,7 +135,7 @@ class JjwtTokenAdapterTest {
         @Test
         @DisplayName("un token vencido no es válido, ni se puede reconstruir el usuario")
         void vencido() {
-            String token = jwtService.issueTemporal(user, -1_000L);
+            String token = jwtService.issue(user, "s-1", -1_000L);
 
             assertFalse(jwtService.isValid(token));
             assertTrue(jwtService.userFrom(token).isEmpty());

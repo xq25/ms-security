@@ -65,28 +65,48 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
         return buildToken(user, sessionId, expiration);
     }
 
+    /** Claim de alcance del enlace de recuperar contraseña (ADR-014, S-5). */
+    static final String SCOPE_CLAIM = "scope";
+    static final String PASSWORD_RESET_SCOPE = "password-reset";
+
     @Override
-    public String issueTemporal(User user, long expirationMs) {
-        return buildToken(user, null, expirationMs);
+    public String issue(User user, String sessionId, long expirationMs) {
+        return buildToken(user, sessionId, expirationMs);
+    }
+
+    @Override
+    public String issuePasswordResetLink(User user, String resetId, long expirationMs) {
+        Map<String, Object> claims = baseClaims(user);
+        claims.put(SCOPE_CLAIM, PASSWORD_RESET_SCOPE);
+        return sign(claims, user, expirationMs, resetId);
     }
 
     private String buildToken(User user, String sessionId, long expirationMs) {
-        Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + expirationMs);
+        Map<String, Object> claims = baseClaims(user);
+        if (sessionId != null) {
+            claims.put(SESSION_ID_CLAIM, sessionId);
+        }
+        return sign(claims, user, expirationMs, null);
+    }
 
+    private static Map<String, Object> baseClaims(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("id", user.getId());
         claims.put("name", user.getName());
         claims.put("email", user.getEmail());
-        if (sessionId != null) {
-            claims.put(SESSION_ID_CLAIM, sessionId);
-        }
+        return claims;
+    }
+
+    private String sign(Map<String, Object> claims, User user, long expirationMs, String tokenId) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(user.getName())
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
+                .setId(tokenId)
                 .signWith(secretKey)
                 .compact();
     }
@@ -95,6 +115,19 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
     public Optional<String> sessionIdFrom(String token) {
         try {
             return Optional.ofNullable(parse(token).getBody().get(SESSION_ID_CLAIM, String.class));
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<String> passwordResetIdFrom(String token) {
+        try {
+            Claims claims = parse(token).getBody();
+            if (!PASSWORD_RESET_SCOPE.equals(claims.get(SCOPE_CLAIM, String.class))) {
+                return Optional.empty();
+            }
+            return Optional.ofNullable(claims.getId());
         } catch (Exception e) {
             return Optional.empty();
         }

@@ -64,9 +64,21 @@ class SessionStarter {
         return this.save(saved, user);
     }
 
-    /** Sesión activa con un token ya emitido (enlace de recuperar contraseña). BUG CONOCIDO S-5. */
-    Session startWithToken(User user, String token) {
-        return this.save(new Session(token, this.expirationOf(token)), user);
+    /**
+     * Sesión de recuperar contraseña (ADR-014, S-5): activa, con alcance password-reset, el id del enlace que la abrió
+     * (para que el enlace sea de un solo uso) y un token propio con su sid, que vence en expirationMs. La autorización
+     * solo le deja cambiar la contraseña del propio usuario.
+     */
+    Session startPasswordReset(User user, String resetTokenId, long expirationMs) {
+        Session session = new Session(null, null);
+        session.setScope(Session.PASSWORD_RESET_SCOPE);
+        session.setResetTokenId(resetTokenId);
+        session.setUser(user);
+        Session saved = this.sessionRepository.save(session);
+        String token = this.tokenIssuer.issue(user, saved.getId(), expirationMs);
+        saved.setToken(token);
+        saved.setExpiration(this.expirationOf(token));
+        return this.save(saved, user);
     }
 
     /** Borra una sesión que no llegó a usarse (login cuyo código 2FA no se pudo enviar, ADR-007). */

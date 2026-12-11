@@ -440,5 +440,32 @@ class UserServiceTest {
 
             assertNotFound("Usuario no encontrado", () -> userService.changePassword("x", "Nueva123"));
         }
+
+        @Test
+        @DisplayName("S-5: desde una sesión de recuperar contraseña, la cambia y cierra esa sesión")
+        void cierraSesionDeReset() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            Session reset = new Session("s-9", "token-de-reset", null, null, stored);
+            reset.setScope(Session.PASSWORD_RESET_SCOPE);
+            when(sessionRepository.findById("s-9")).thenReturn(Optional.of(reset));
+            actor.asPasswordReset(USER_ID, "s-9");
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
+            assertFalse(reset.isActive());
+            verify(sessionRepository).save(reset);
+        }
+
+        @Test
+        @DisplayName("desde una sesión completa no cierra ninguna sesión")
+        void noCierraSesionCompleta() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.as(USER_ID, "Patient");
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            verifyNoInteractions(sessionRepository);
+        }
     }
 }

@@ -12,6 +12,13 @@ import lombok.Data;
 @Data
 @Document(collection = "session") // Colección fija: renombrar la clase no la cambia (ADR-002)
 public class Session {
+
+    /** Alcance de la sesión que abre el enlace de recuperar contraseña (ADR-014, S-5). */
+    public static final String PASSWORD_RESET_SCOPE = "password-reset";
+
+    public boolean isPasswordReset() {
+        return PASSWORD_RESET_SCOPE.equals(this.scope);
+    }
     @Id
     private String id;
     private String token;
@@ -22,6 +29,10 @@ public class Session {
     /** Códigos 2FA incorrectos recibidos para esta sesión (ADR-014, S-4). */
     private int failedAttempts;
     private boolean active;
+    /** null: sesión completa. PASSWORD_RESET_SCOPE: solo sirve para cambiar la propia contraseña (ADR-014, S-5). */
+    private String scope;
+    /** Id de un solo uso (jti) del enlace de recuperar contraseña que abrió esta sesión (S-5). */
+    private String resetTokenId;
 
     @DBRef
     private User user;

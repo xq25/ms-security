@@ -40,6 +40,11 @@ public class OwnershipPolicy {
         return this.currentActor.get().map(OwnershipPolicy::isAdmin).orElse(false);
     }
 
+    /** Quién hace la petición, con su sesión y alcance. */
+    public Optional<Actor> actor() {
+        return this.currentActor.get();
+    }
+
     /** Id del usuario que hace la petición. */
     public Optional<String> actorId() {
         return this.currentActor.get().map(Actor::userId);

@@ -12,6 +12,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import backend.ms_security.auth.application.port.out.SessionRepository;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,7 +37,7 @@ class ResetPasswordTest {
     @Mock private UserRepository userRepository;
     @Mock private TokenIssuer tokenIssuer;
     @Mock private TokenVerifier tokenVerifier;
-    @Mock private SessionService sessionService;
+    @Mock private SessionRepository sessionRepository;
     @Mock private SessionStarter sessionStarter;
     @Mock private NotificationSender notificationSender;
 
@@ -44,7 +46,7 @@ class ResetPasswordTest {
 
     @BeforeEach
     void setUp() {
-        resetPassword = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionService, sessionStarter,
+        resetPassword = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionRepository, sessionStarter,
                 notificationSender, 300_000L);
         storedUser = new User("u-1", "Ana", EMAIL, "hash");
     }
@@ -54,10 +56,10 @@ class ResetPasswordTest {
     class Request {
 
         @Test
-        @DisplayName("si el correo existe envía un enlace con un token temporal de rest.expiration ms")
+        @DisplayName("si el correo existe envía un enlace con un token de alcance password-reset, de rest.expiration ms y con un id de un solo uso")
         void correoExistente() {
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
-            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
+            when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
 
             resetPassword.request(EMAIL);
 
@@ -68,7 +70,7 @@ class ResetPasswordTest {
         @DisplayName("BUG CONOCIDO B-2: el enlace apunta siempre a http://localhost:4200")
         void enlaceFijoALocalhost() {
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
-            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
+            when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
 
             resetPassword.request(EMAIL);
 
@@ -79,7 +81,7 @@ class ResetPasswordTest {
         @DisplayName("ADR-007: si el envío falla no lanza error (la respuesta no revela si el correo existe)")
         void envioFallido() {
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
-            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
+            when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
             doThrow(new ExternalServiceException("caído")).when(notificationSender).send(eq(EMAIL), anyString());
 
             assertDoesNotThrow(() -> resetPassword.request(EMAIL));
@@ -96,51 +98,80 @@ class ResetPasswordTest {
         }
     }
 
+    @Test
+    @DisplayName("S-5: cada enlace lleva un id de un solo uso distinto")
+    void idsDistintos() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+        when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
+
+        resetPassword.request(EMAIL);
+        resetPassword.request(EMAIL);
+
+        ArgumentCaptor<String> ids = ArgumentCaptor.forClass(String.class);
+        verify(tokenIssuer, times(2)).issuePasswordResetLink(eq(storedUser), ids.capture(), eq(300_000L));
+        assertNotEquals(ids.getAllValues().get(0), ids.getAllValues().get(1));
+    }
+
     @Nested
     @DisplayName("openTemporalSession (abrir sesión con el token del enlace)")
     class OpenTemporalSession {
 
-        @Test
-        @DisplayName("BUG CONOCIDO S-5: convierte el token del correo en una sesión completa del usuario")
-        void sesionCompleta() {
+        private void enlaceValido() {
+            when(tokenVerifier.passwordResetIdFrom("reset-token")).thenReturn(Optional.of("jti-1"));
             when(tokenVerifier.userFrom("reset-token")).thenReturn(Optional.of(new User("u-1", "Ana", EMAIL, null)));
-            when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(false);
+        }
+
+        @Test
+        @DisplayName("S-5 corregido: abre una sesión de recuperar contraseña con el id del enlace, no una sesión completa")
+        void sesionLimitada() {
+            enlaceValido();
+            when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(false);
             when(userRepository.findById("u-1")).thenReturn(Optional.of(storedUser));
-            Session session = new Session("s-1", "reset-token", null, "NOT-FOUND", storedUser);
-            when(sessionStarter.startWithToken(storedUser, "reset-token")).thenReturn(session);
+            Session session = new Session("s-1", "token-de-reset", null, null, storedUser);
+            when(sessionStarter.startPasswordReset(storedUser, "jti-1", 300_000L)).thenReturn(session);
 
             assertSame(session, resetPassword.openTemporalSession("reset-token").orElseThrow());
         }
 
         @Test
-        @DisplayName("si el usuario del token ya no existe, la sesión queda sin usuario (como antes)")
-        void usuarioBorrado() {
-            when(tokenVerifier.userFrom("reset-token")).thenReturn(Optional.of(new User("u-1", "Ana", EMAIL, null)));
-            when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(false);
-            when(userRepository.findById("u-1")).thenReturn(Optional.empty());
-            when(sessionStarter.startWithToken(null, "reset-token")).thenReturn(new Session("s-1"));
+        @DisplayName("S-5 corregido: el enlace sirve una sola vez")
+        void enlaceYaUsado() {
+            enlaceValido();
+            when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(true);
 
-            assertTrue(resetPassword.openTemporalSession("reset-token").isPresent());
-            verify(sessionStarter).startWithToken(null, "reset-token");
+            assertTrue(resetPassword.openTemporalSession("reset-token").isEmpty());
+            verifyNoInteractions(sessionStarter);
+        }
+
+        @Test
+        @DisplayName("si el usuario del token ya no existe no responde sesión")
+        void usuarioBorrado() {
+            enlaceValido();
+            when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(false);
+            when(userRepository.findById("u-1")).thenReturn(Optional.empty());
+
+            assertTrue(resetPassword.openTemporalSession("reset-token").isEmpty());
+            verifyNoInteractions(sessionStarter);
+        }
+
+        @Test
+        @DisplayName("un token que no es de recuperar contraseña (por ejemplo, el de una sesión) no abre nada")
+        void otroAlcance() {
+            when(tokenVerifier.passwordResetIdFrom("token-de-sesion")).thenReturn(Optional.empty());
+            when(tokenVerifier.userFrom("token-de-sesion")).thenReturn(Optional.of(storedUser));
+
+            assertTrue(resetPassword.openTemporalSession("token-de-sesion").isEmpty());
+            verifyNoInteractions(sessionRepository, sessionStarter);
         }
 
         @Test
         @DisplayName("si el token no es válido no responde sesión")
         void tokenInvalido() {
+            when(tokenVerifier.passwordResetIdFrom("malo")).thenReturn(Optional.empty());
             when(tokenVerifier.userFrom("malo")).thenReturn(Optional.empty());
 
             assertTrue(resetPassword.openTemporalSession("malo").isEmpty());
-            verifyNoInteractions(sessionService, sessionStarter);
-        }
-
-        @Test
-        @DisplayName("si el token ya está en una sesión cerrada no responde sesión")
-        void tokenYaUsado() {
-            when(tokenVerifier.userFrom("reset-token")).thenReturn(Optional.of(storedUser));
-            when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(true);
-
-            assertTrue(resetPassword.openTemporalSession("reset-token").isEmpty());
-            verify(sessionStarter, never()).startWithToken(any(), any());
+            verifyNoInteractions(sessionRepository, sessionStarter);
         }
     }
 }
