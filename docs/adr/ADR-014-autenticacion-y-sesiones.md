@@ -92,7 +92,21 @@ Seis ramas, en este orden:
   Es una lectura por `_id`. Si falla, la decisión es `INVALID_TOKEN`: 401 en el interceptor, y `userId: null` para ms-clasificator.
 - **Logout:** ya revoca el token.
 - **Tokens anteriores a esta rama:** no llevan `sid` y dejan de servir; todos inician sesión de nuevo. El front ya responde a un 401 cerrando la sesión.
-- **Hueco temporal hasta `fix/s5-reset-limitado`:** la sesión de `get-temporal-session` guarda el token del correo, que no lleva `sid`, así que ese token no pasa la autorización y el reset no puede cambiar la contraseña. S-5 lo reemplaza por una sesión con su propio token. El reset ya estaba bloqueado por F-3, y la rama base no pasa a `main` hasta cerrar la fase.
+- **Hueco temporal hasta `fix/s5-reset-limitado` (ya cerrado):** la sesión de `get-temporal-session` guarda el token del correo, que no lleva `sid`, así que ese token no pasa la autorización y el reset no puede cambiar la contraseña. S-5 lo reemplaza por una sesión con su propio token. El reset ya estaba bloqueado por F-3, y la rama base no pasa a `main` hasta cerrar la fase.
+
+**S-5 (`fix/s5-reset-limitado`):**
+- **Enlace del correo:** `TokenIssuer.issuePasswordResetLink` emite un token con:
+  - claim `scope: password-reset`;
+  - un `jti` aleatorio (UUID) de un solo uso;
+  - sin `sid`, así que no sirve como token de acceso.
+- **`get-temporal-session`:**
+  - Acepta solo un token con ese alcance (`TokenVerifier.passwordResetIdFrom`).
+  - Rechaza el enlace si ya hay una sesión con ese `jti` (`Session.resetTokenId`, consulta `existsByResetTokenId`).
+  - Rechaza el enlace si el usuario ya no existe; antes creaba una sesión sin usuario.
+  - Si lo acepta, `SessionStarter.startPasswordReset` crea una sesión activa con `scope: password-reset` y un token propio con su `sid`, que vence en `rest.expiration` (5 minutos). La ruta y la respuesta no cambian para el front.
+- **Autorización:** en una sesión de reset, `AuthorizationService` solo concede `PUT /api/users/{propio}/password`, sin consultar permisos ni roles. Cualquier otra ruta, incluido `authorize` de ms-clasificator, responde como token inválido (401). Por eso **el reset no depende de I-3**: el permiso solo lo necesitan las sesiones completas, por ejemplo para cambiar la contraseña desde el perfil.
+- **`Actor`** gana `sessionId` y `scope`; el de reset no lleva roles. `UserService.changePassword` cierra la sesión de reset después de cambiar la contraseña.
+- **Límite:** dos clics simultáneos en el mismo enlace podrían abrir dos sesiones, porque no hay índice único sobre `resetTokenId`. Cada una sigue limitada a la propia contraseña y vence a los 5 minutos.
 
 ## Alternativas consideradas
 - **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.

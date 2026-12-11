@@ -4,6 +4,8 @@ import backend.ms_security.access.application.OwnershipPolicy;
 import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.access.application.port.out.CurrentActor;
 
+import backend.ms_security.auth.domain.Session;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +30,12 @@ public final class TestCurrentActor implements CurrentActor {
 
     public TestCurrentActor as(String userId, String... roleNames) {
         this.actor = new Actor(userId, List.of(roleNames));
+        return this;
+    }
+
+    /** Sesión de recuperar contraseña (S-5): sin roles, con su sesión y alcance. */
+    public TestCurrentActor asPasswordReset(String userId, String sessionId) {
+        this.actor = new Actor(userId, List.of(), sessionId, Session.PASSWORD_RESET_SCOPE);
         return this;
     }
 

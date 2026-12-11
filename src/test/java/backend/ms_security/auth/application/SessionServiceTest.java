@@ -104,15 +104,4 @@ class SessionServiceTest {
         assertFalse(actual.isActive());
         verify(sessionRepository).save(actual);
     }
-
-    @Test
-    @DisplayName("isTokenAlreadyUsed solo encuentra el token en sesiones inactivas")
-    void tokenUsado() {
-        when(sessionRepository.findInvalidatedByToken("usado")).thenReturn(Optional.ofNullable(session()));
-        when(sessionRepository.findInvalidatedByToken("nuevo")).thenReturn(Optional.ofNullable(null));
-
-        assertTrue(sessionService.isTokenAlreadyUsed("usado"));
-        assertFalse(sessionService.isTokenAlreadyUsed("nuevo"));
-        verify(sessionRepository, never()).save(any());
-    }
 }

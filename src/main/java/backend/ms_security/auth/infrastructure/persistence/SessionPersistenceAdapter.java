@@ -27,8 +27,8 @@ class SessionPersistenceAdapter implements SessionRepository {
     }
 
     @Override
-    public Optional<Session> findInvalidatedByToken(String token) {
-        return Optional.ofNullable(repository.findInvalidatedSessionByToken(token));
+    public boolean existsByResetTokenId(String resetTokenId) {
+        return repository.existsByResetTokenId(resetTokenId);
     }
 
     @Override

@@ -52,7 +52,8 @@ public class SecurityInterceptor implements HandlerInterceptor {
         if (result == ValidationResult.SUCCESS) {
             // Quién pide, para la pertenencia (ADR-008): se resuelve una sola vez, aquí.
             request.setAttribute(RequestCurrentActor.ATTRIBUTE,
-                    new Actor(decision.getUser().getId(), decision.getRoleNames()));
+                    new Actor(decision.getUser().getId(), decision.getRoleNames(), decision.getSessionId(),
+                            decision.getScope()));
             return true;
         }
 

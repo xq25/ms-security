@@ -1,6 +1,7 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.access.application.OwnershipPolicy;
+import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
@@ -95,6 +96,7 @@ public class UserService {
 
     /**
      * Cambia la contraseña: dueño o administrador (ADR-008); un usuario ajeno responde 404. Se hashea una sola vez.
+     * Si llega desde una sesión de recuperar contraseña, la cierra (ADR-014, S-5).
      *
      * @throws InvalidRequestException (400) si la contraseña llega vacía
      */
@@ -105,6 +107,19 @@ public class UserService {
         }
         actualUser.setPassword(this.passwordHasher.hash(newPassword));
         this.theUserRepository.save(actualUser);
+        this.closePasswordResetSession();
+    }
+
+    /** Si el cambio llegó por el enlace de recuperar contraseña, esa sesión se cierra: el enlace sirve una vez (S-5). */
+    private void closePasswordResetSession() {
+        this.ownership.actor()
+                .filter(Actor::isPasswordReset)
+                .map(Actor::sessionId)
+                .flatMap(this.theSessionRepository::findById)
+                .ifPresent(session -> {
+                    session.setActive(false);
+                    this.theSessionRepository.save(session);
+                });
     }
 
     public void delete(String id) {

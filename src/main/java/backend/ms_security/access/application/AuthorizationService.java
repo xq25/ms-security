@@ -60,11 +60,16 @@ public class AuthorizationService {
      * @param token token de la cabecera Authorization sin el prefijo "Bearer ", o null si no vino
      */
     public AuthorizationDecision evaluate(String token, String url, String method) {
-        User theUser = this.resolveUser(token);
+        LiveToken live = this.resolve(token);
 
-        if (theUser == null) {
+        if (live == null) {
             log.debug("Token inválido o usuario no encontrado");
             return AuthorizationDecision.invalidToken();
+        }
+        User theUser = live.user();
+        Session session = live.session();
+        if (session.isPasswordReset()) {
+            return this.passwordResetDecision(theUser, session, url, method);
         }
 
         url = url.replaceAll("[0-9a-fA-F]{24}|\\d+", "?");
@@ -82,13 +87,13 @@ public class AuthorizationService {
                         .findByRoleIdAndPermissionId(theRole.getId(), thePermission.getId()).orElse(null);
                 if (theRolePermission != null) {
                     log.debug("Permiso concedido");
-                    return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames);
+                    return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames, session.getId(), null);
                 }
             }
         }
 
         log.debug("El usuario no posee el permiso requerido");
-        return new AuthorizationDecision(ValidationResult.PERMISSION_DENIED, theUser, roleNames);
+        return new AuthorizationDecision(ValidationResult.PERMISSION_DENIED, theUser, roleNames, session.getId(), null);
     }
 
     // Nombres de los roles del usuario, sin repetidos y omitiendo roles nulos (DBRef roto).
@@ -104,29 +109,57 @@ public class AuthorizationService {
     }
 
     /**
-     * Usuario del token, leído de la base para traer sus relaciones. null si no hay token, si es inválido, si el
-     * usuario ya no existe o si el token no corresponde a una sesión viva (ADR-014, S-3): la sesión del sid debe
+     * Sesión de recuperar contraseña (ADR-014, S-5): solo PUT /api/users/{propio}/password, sin consultar permisos ni
+     * roles. Cualquier otra ruta (también las de ms-clasificator vía authorize) responde como token inválido (401).
+     */
+    private AuthorizationDecision passwordResetDecision(User user, Session session, String url, String method) {
+        boolean ownPasswordChange = "PUT".equalsIgnoreCase(method)
+                && ("/api/users/" + user.getId() + "/password").equals(url);
+        if (!ownPasswordChange) {
+            log.debug("Sesión de recuperar contraseña fuera de su única ruta");
+            return AuthorizationDecision.invalidToken();
+        }
+        return new AuthorizationDecision(ValidationResult.SUCCESS, user, List.of(), session.getId(), session.getScope());
+    }
+
+    /** Usuario del token; ver resolve. */
+    User resolveUser(String token) {
+        LiveToken live = this.resolve(token);
+        return live == null ? null : live.user();
+    }
+
+    /**
+     * Usuario del token, leído de la base para traer sus relaciones, y su sesión. null si no hay token, si es inválido,
+     * si el usuario ya no existe o si el token no corresponde a una sesión viva (ADR-014, S-3): la sesión del sid debe
      * existir, estar activa (2FA superado, sin logout) y guardar este mismo token. S-8: nunca se registra el token.
      */
-    User resolveUser(String token) {
+    private LiveToken resolve(String token) {
         if (token == null || !this.tokenVerifier.isValid(token)) {
             return null;
         }
         User theUserFromToken = this.tokenVerifier.userFrom(token).orElse(null);
-        if (theUserFromToken == null || !this.isLiveSession(token)) {
+        Session session = theUserFromToken == null ? null : this.liveSession(token);
+        if (session == null) {
+            return null;
+        }
+        User user = this.theUserRepository.findById(theUserFromToken.getId()).orElse(null);
+        if (user == null) {
             return null;
         }
         log.debug("Token válido con sesión activa");
-        return this.theUserRepository.findById(theUserFromToken.getId()).orElse(null);
+        return new LiveToken(user, session);
     }
 
-    private boolean isLiveSession(String token) {
+    private Session liveSession(String token) {
         String sessionId = this.tokenVerifier.sessionIdFrom(token).orElse(null);
         Session session = sessionId == null ? null : this.sessionRepository.findById(sessionId).orElse(null);
-        boolean live = session != null && session.isActive() && token.equals(session.getToken());
-        if (!live) {
-            log.debug("El token no corresponde a una sesión activa");
+        if (session != null && session.isActive() && token.equals(session.getToken())) {
+            return session;
         }
-        return live;
+        log.debug("El token no corresponde a una sesión activa");
+        return null;
+    }
+
+    private record LiveToken(User user, Session session) {
     }
 }

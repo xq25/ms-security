@@ -14,7 +14,8 @@ public interface SessionRepository {
 
     Optional<Session> findById(String id);
 
-    Optional<Session> findInvalidatedByToken(String token);
+    /** true si ya se abrió una sesión con este enlace de recuperar contraseña (un solo uso, S-5). */
+    boolean existsByResetTokenId(String resetTokenId);
 
     Session save(Session session);
 

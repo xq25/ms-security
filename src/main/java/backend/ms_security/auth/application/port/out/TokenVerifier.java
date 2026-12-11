@@ -17,6 +17,9 @@ public interface TokenVerifier {
     /** Id de la sesión del token (sid); vacío si el token es inválido, expiró o no lleva sesión (ADR-014, S-3). */
     Optional<String> sessionIdFrom(String token);
 
+    /** Id de un solo uso del enlace de recuperar contraseña; vacío si no es un token de ese alcance o no es válido. */
+    Optional<String> passwordResetIdFrom(String token);
+
     /** Expiración del token; vacía si el token es inválido o expiró. */
     Optional<Date> expirationOf(String token);
 }

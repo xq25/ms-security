@@ -55,8 +55,4 @@ public class SessionService {
         this.theSessionRepository.save(theSession);
         return true;
     }
-
-    public boolean isTokenAlreadyUsed(String token) {
-        return this.theSessionRepository.findInvalidatedByToken(token).isPresent();
-    }
 }

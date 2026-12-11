@@ -123,17 +123,24 @@ class SessionStarterTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-5: startWithToken (enlace de reset) guarda una sesión activa con el token recibido")
-    void conTokenExistente() {
-        when(tokenVerifier.expirationOf("reset-token")).thenReturn(Optional.of(EXPIRY));
+    @DisplayName("S-5 corregido: startPasswordReset guarda una sesión de alcance password-reset con el id del enlace y un token propio")
+    void sesionDeReset() {
+        when(tokenIssuer.issue(user, "s-1", 300_000L)).thenReturn(TOKEN);
+        when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
         stubSaveAndReload();
 
-        starter.startWithToken(user, "reset-token");
+        starter.startPasswordReset(user, "jti-1", 300_000L);
 
         Session saved = savedSession();
-        // Activa: no cuenta como "usada" para isTokenAlreadyUsed, que solo busca sesiones inactivas.
         assertTrue(saved.isActive());
-        assertEquals("reset-token", saved.getToken());
-        verifyNoInteractions(tokenIssuer);
+        assertTrue(saved.isPasswordReset());
+        assertEquals("jti-1", saved.getResetTokenId());
+        assertEquals(TOKEN, saved.getToken());
+        assertEquals(EXPIRY, saved.getExpiration());
+        assertSame(user, saved.getUser());
+        InOrder order = inOrder(sessionRepository, tokenIssuer);
+        order.verify(sessionRepository).save(any(Session.class));
+        order.verify(tokenIssuer).issue(user, "s-1", 300_000L);
+        order.verify(sessionRepository).save(any(Session.class));
     }
 }

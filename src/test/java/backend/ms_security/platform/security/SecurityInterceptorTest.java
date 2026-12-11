@@ -81,6 +81,22 @@ class SecurityInterceptorTest {
     }
 
     @Test
+    @DisplayName("S-5: el Actor lleva la sesión y su alcance")
+    void actorConSesion() throws Exception {
+        MockHttpServletRequest request = request("PUT", "/api/users/u-1/password");
+        request.addHeader("Authorization", "Bearer token-de-prueba");
+        User user = new User("u-1", "Ana", "ana@test.local", null);
+        when(authorizationService.evaluate(any(), any(), any())).thenReturn(
+                new AuthorizationDecision(ValidationResult.SUCCESS, user, List.of(), "s-9", "password-reset"));
+
+        interceptor.preHandle(request, response, new Object());
+
+        Actor actor = (Actor) request.getAttribute(RequestCurrentActor.ATTRIBUTE);
+        assertEquals(new Actor("u-1", List.of(), "s-9", "password-reset"), actor);
+        assertTrue(actor.isPasswordReset());
+    }
+
+    @Test
     @DisplayName("ADR-008: sin permiso no deja Actor en la petición")
     void sinPermisoNoHayActor() throws Exception {
         MockHttpServletRequest request = request("GET", "/api/users");

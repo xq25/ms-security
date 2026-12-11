@@ -257,6 +257,64 @@ class AuthorizationServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("S-5 corregido: la sesión de recuperar contraseña solo cambia la propia contraseña (ADR-014)")
+    class SesionDeReset {
+
+        private void sesionDeReset() {
+            Session reset = activeSession(TOKEN);
+            reset.setScope(Session.PASSWORD_RESET_SCOPE);
+            tokenConSesion(reset);
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        }
+
+        @Test
+        @DisplayName("PUT /api/users/{propio}/password: SUCCESS sin consultar permisos ni roles, con la sesión y su alcance")
+        void propiaContrasena() {
+            sesionDeReset();
+
+            AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users/" + USER_ID + "/password", "PUT");
+
+            assertEquals(ValidationResult.SUCCESS, decision.getResult());
+            assertEquals(USER_ID, decision.getUser().getId());
+            assertTrue(decision.getRoleNames().isEmpty());
+            assertEquals("s-1", decision.getSessionId());
+            assertEquals(Session.PASSWORD_RESET_SCOPE, decision.getScope());
+            verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
+        }
+
+        @Test
+        @DisplayName("cualquier otra ruta, la contraseña de otro usuario u otro método: INVALID_TOKEN (401)")
+        void otraRuta() {
+            sesionDeReset();
+
+            for (String[] request : new String[][] {
+                    {"/api/users/" + USER_ID, "GET"},
+                    {"/api/users/" + USER_ID, "PUT"},
+                    {"/api/users/665f1c2a9b1e8a3d4c5b6a72/password", "PUT"},
+                    {"/api/users/" + USER_ID + "/password", "GET"},
+                    {"/api/profiles/user/" + USER_ID, "GET"},
+                    {"/api/patients", "GET"}}) {
+                AuthorizationDecision decision = authorizationService.evaluate(TOKEN, request[0], request[1]);
+                assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult(), request[1] + " " + request[0]);
+                assertNull(decision.getUser());
+            }
+            verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
+        }
+    }
+
+    @Test
+    @DisplayName("una sesión completa lleva su id y alcance null en la decisión")
+    void sesionCompletaEnLaDecision() {
+        tokenValido();
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of());
+
+        AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users", "GET");
+
+        assertEquals("s-1", decision.getSessionId());
+        assertNull(decision.getScope());
+    }
+
     @Test
     @DisplayName("token vigente con sesión activa, pero de un usuario borrado: no hay usuario")
     void usuarioBorrado() {
