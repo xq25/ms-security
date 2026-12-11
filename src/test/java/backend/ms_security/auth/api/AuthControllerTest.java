@@ -8,6 +8,7 @@ import backend.ms_security.auth.application.ResetPassword;
 import backend.ms_security.auth.application.VerifySecondFactor;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,6 +109,19 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Credenciales inválidas"));
+    }
+
+    @Test
+    @DisplayName("login, ADR-007: si un servicio externo no responde, 503 con ApiResponse de error")
+    void loginServicioNoDisponible() throws Exception {
+        when(login.login(any(), any(), any()))
+                .thenThrow(new ExternalServiceException("No fue posible enviar el código de verificación. Intenta más tarde."));
+
+        mockMvc.perform(post("/api/public/security/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ana@test.local\",\"password\":\"x\",\"captchaToken\":\"c\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("No fue posible enviar el código de verificación. Intenta más tarde."));
     }
 
     @Test

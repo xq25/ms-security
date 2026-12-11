@@ -15,7 +15,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 |---|---|---|---|---|---|
 | A-1 | Registro enviando `defaultRoleId` de admin | `POST /api/public/security/register` | 200 "Usuario registrado correctamente con role por defecto"; el usuario queda solo con el rol patient; se crea su perfil vacío; llega el correo de bienvenida | #16, #24 | Pendiente |
 | A-2 | Registro con un correo ya registrado | el mismo `POST` | 400 "El correo ya está registrado"; no se crea nada | #24 | Pendiente |
-| A-3 | Login con captcha real y 2FA | `POST login` (reCAPTCHA del front) → correo con el código (ms-notifications) → `PUT validateCode2FA` | Login: 200 solo con el id de la sesión. 2FA: 200 con la sesión activa. Código incorrecto: 401 "Código 2FA inválido". Contraseña incorrecta o captcha inválido: 401 "Credenciales inválidas" | #22, #24 | Pendiente |
+| A-3 | Login con captcha real y 2FA | `POST login` (reCAPTCHA del front) → correo con el código (ms-notifications) → `PUT validateCode2FA` | Login: 200 solo con el id de la sesión. 2FA: 200 con la sesión activa. Código incorrecto: 401 "Código 2FA inválido". Contraseña incorrecta o captcha inválido: 401 "Credenciales inválidas". Si el correo con el código no se puede enviar: ver X-1 | #22, #24, `fix/servicios-externos-503` | Pendiente |
 | A-4 | Login con Google, GitHub y Microsoft | `POST login/oauth/{google,github,microsoft}` con el `idToken` de Firebase | 200 "Inicio de sesión con … exitoso", sesión activa sin 2FA. La primera vez se crean el usuario y su perfil vacío. Token inválido: 401 "No fue posible autenticar con …" | #22, #24 | Pendiente |
 | A-5 | Recuperar contraseña | `POST reset-password` → enlace del correo → `POST get-temporal-session` | Siempre 200 con el mismo mensaje, exista o no el correo. Con correo existente llega el enlace y abre una sesión (enlace a `localhost:4200`, B-2). Token inválido: 401 "Token inválido o expirado" | #22, #24 | Pendiente |
 | A-6 | Cerrar sesión | `PUT logout` con el id de la sesión | 200 "Sesión cerrada correctamente" y la sesión queda inactiva. El token sigue pasando el interceptor hasta que vence (BUG CONOCIDO S-3). Id inexistente: 404 "No se encontró la sesión" | #24 | Pendiente |
@@ -45,7 +45,19 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
 | C-1 | Rutas `getway` desde ms-clasificator | Flujos de ms-clasificator que usan `{userId}/exist`, `user/email/{email}`, `user-exist/email/{email}`, `assign-role/{doctor,patient}`, `get-name` y `get-email` | Mismas respuestas que antes. Sin `secretKey` o con una incorrecta: 401 | #17, #24 | Pendiente |
-| C-2 | Borrar un usuario con relación clínica | `DELETE /api/users/{id}` de un doctor o paciente con relación en ms-clasificator, y de uno sin relación | Con relación: 409 "No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema". Sin relación: se borra con su perfil y roles | #22 | Pendiente |
+| C-2 | Borrar un usuario con relación clínica | `DELETE /api/users/{id}` de un doctor o paciente con relación en ms-clasificator, y de uno sin relación | Con relación: 409 "No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema". Sin relación: se borra con su perfil y roles. Con ms-clasificator detenido: ver X-5 | #22, `fix/servicios-externos-503` | Pendiente |
+
+## Servicios externos no disponibles
+
+Se prueban deteniendo el contenedor (`docker compose stop <servicio>`) o quitando la red; reCAPTCHA y Firebase, desconectando la red de salida del contenedor de ms-security. ADR-007.
+
+| # | Prueba | Cómo | Resultado esperado | Origen | Estado |
+|---|---|---|---|---|---|
+| X-1 | Login con ms-notifications detenido | Credenciales y captcha correctos | 503 "No fue posible enviar el código de verificación. Intenta más tarde."; en la colección `session` no queda la sesión pendiente | `fix/servicios-externos-503` | Pendiente |
+| X-2 | Recuperar contraseña con ms-notifications detenido | `POST reset-password` con un correo registrado y con uno que no existe | Los dos: el mismo 200 de siempre. En el log, un aviso sin el correo completo | `fix/servicios-externos-503` | Pendiente |
+| X-3 | Registro con ms-notifications detenido | `POST register` | 200 con la sesión; el usuario, su rol y su perfil quedan creados. En el log, un aviso | `fix/servicios-externos-503` | Pendiente |
+| X-4 | Login sin salida a internet (reCAPTCHA y Firebase) | `POST login` y `POST login/oauth/google` | 503 "No fue posible validar el captcha. Intenta más tarde." / 503 "No fue posible verificar la identidad con el proveedor. Intenta más tarde." (no 401) | `fix/servicios-externos-503` | Pendiente |
+| X-5 | Borrar usuario con ms-clasificator detenido | `DELETE /api/users/{id}` | 503 "No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde."; el usuario, su perfil y sus roles siguen en la base (B-1) | `fix/servicios-externos-503` | Pendiente |
 
 ## Errores y registro
 

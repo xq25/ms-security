@@ -33,10 +33,16 @@ Los servicios usan directamente JJWT (`JwtService`), Firebase Admin (`FirebaseAu
   - **El servicio responde que no** (captcha inválido, token de Firebase inválido): excepción de dominio → **400** o **401**, según el caso.
 - La traducción a HTTP se hace una sola vez, en `shared/GlobalExceptionHandler`, con `ApiResponse`.
 - **Reglas de ms-notifications** (decisión del 2026-12-09). Del envío de correo dependen el segundo factor y la recuperación de contraseña:
-  - **Login (código 2FA):** si el correo no se puede enviar, responde **503** y la sesión pendiente que se creó queda invalidada. Hoy responde `200` y el usuario espera un código que nunca llega.
+  - **Login (código 2FA):** si el correo no se puede enviar, responde **503** y la sesión pendiente que se creó **se borra**. Antes respondía `200` y el usuario esperaba un código que nunca llegaba.
+    - *Corrección del 2026-12-11:* decía "queda invalidada". Invalidar es poner `active=false`, pero la sesión pendiente ya está inactiva y `VerifySecondFactor` la activa con el código correcto sin mirar su estado; sin límite de intentos (S-4) el código se podría adivinar. Borrarla cumple la intención.
   - **Recuperar contraseña:** responde **siempre** el mismo `200` genérico, aunque el envío falle. Solo se envía si el correo existe, así que un `503` revelaría qué correos están registrados (enumeración de cuentas). El fallo solo se registra en el log.
   - **Correo de bienvenida del registro:** su fallo no hace fallar el registro; solo se registra.
 - **Momento del cambio:** estas reglas, junto con captcha, Firebase y ms-clasificator, se aplican en la rama `fix/servicios-externos-503`, justo después de la fase 3. La fase 3 mantiene el comportamiento actual.
+- **Qué cuenta como "no disponible"** en cada adaptador (aplicado en `fix/servicios-externos-503`):
+  - **reCAPTCHA:** error de red o HTTP, o una respuesta sin `success` o sin `score` → 503. `success:false` o `score < 0.5` → 401 (como antes).
+  - **Firebase:** `CERTIFICATE_FETCH_FAILED` (no se pueden descargar las claves públicas de Google) o Firebase sin inicializar → 503. Token inválido, vencido, revocado o vacío → 401 (como antes).
+  - **ms-notifications:** error de red o HTTP → `ExternalServiceException`; cada caso de uso aplica la regla de arriba.
+  - **ms-clasificator:** error de red o HTTP (incluido un 404 por ruta mal configurada) o respuesta sin cuerpo → 503 en el borrado (B-1).
 - **Regla de borrado de usuario:** si ms-clasificator no responde a `exist-relation`, el borrado **falla** (503). No se borra un usuario sin saber si tiene relación clínica.
 - Donde este contrato cambia el comportamiento actual, el cambio se aplica en una rama `fix/` con su prueba de caracterización modificada ([ADR-005](ADR-005-estrategia-de-pruebas.md)), no dentro del refactor.
 

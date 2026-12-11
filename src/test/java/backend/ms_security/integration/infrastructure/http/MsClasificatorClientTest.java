@@ -10,10 +10,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
+import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -62,12 +64,36 @@ class MsClasificatorClientTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO B-1: si ms-clasificator falla devuelve false (el usuario se puede borrar)")
-        void falloDevuelveFalse() {
+        @DisplayName("B-1 corregido: si ms-clasificator responde con error lanza ExternalServiceException (503)")
+        void errorDelServidor() {
             server.expect(requestTo(URL)).andRespond(withServerError());
 
-            assertFalse(service.hasClinicalRelation(USER_ID));
+            assertUnavailable("No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde.", () -> service.hasClinicalRelation(USER_ID));
             server.verify();
+        }
+
+        @Test
+        @DisplayName("B-1 corregido: un 404 (ruta mal configurada) tampoco se toma como \"sin relación\"")
+        void rutaInexistente() {
+            server.expect(requestTo(URL)).andRespond(withResourceNotFound());
+
+            assertUnavailable("No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde.", () -> service.hasClinicalRelation(USER_ID));
+        }
+
+        @Test
+        @DisplayName("B-1 corregido: una respuesta sin cuerpo lanza ExternalServiceException")
+        void sinCuerpo() {
+            server.expect(requestTo(URL)).andRespond(withSuccess());
+
+            assertUnavailable("No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde.", () -> service.hasClinicalRelation(USER_ID));
+        }
+
+        @Test
+        @DisplayName("B-1 corregido: si ms-clasificator no responde (red) lanza ExternalServiceException")
+        void sinRed() {
+            server.expect(requestTo(URL)).andRespond(request -> { throw new java.net.ConnectException("refused"); });
+
+            assertUnavailable("No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde.", () -> service.hasClinicalRelation(USER_ID));
         }
     }
 }

@@ -6,6 +6,7 @@ import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
@@ -26,6 +27,7 @@ import java.util.Optional;
 
 import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static backend.ms_security.support.DomainAssertions.assertConflict;
+import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -217,6 +219,17 @@ class UserServiceTest {
             when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(true);
 
             assertConflict("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema", () -> userService.delete(USER_ID));
+            verify(userRepository, never()).delete(any());
+            verifyNoInteractions(profileRepository, userRoleRepository);
+        }
+
+        @Test
+        @DisplayName("B-1 corregido: si ms-clasificator no responde, 503 y no borra nada")
+        void clasificatorNoDisponible() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenThrow(new ExternalServiceException("caído"));
+
+            assertUnavailable("caído", () -> userService.delete(USER_ID));
             verify(userRepository, never()).delete(any());
             verifyNoInteractions(profileRepository, userRoleRepository);
         }

@@ -5,6 +5,7 @@ import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.application.port.out.SecondFactorCodeGenerator;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
+import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +18,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -97,6 +100,31 @@ class LoginTest {
 
         assertTrue(login.login(EMAIL, "Clave123", "captcha").isEmpty());
         verifyNoInteractions(sessionStarter, notificationSender);
+    }
+
+    @Test
+    @DisplayName("ADR-007: si el código no se puede enviar, 503 y la sesión pendiente se borra")
+    void correoNoEnviado() {
+        when(captchaVerifier.verify("captcha")).thenReturn(true);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+        when(codeGenerator.generate()).thenReturn("001234");
+        Session pending = new Session("s-1", "jwt", null, "001234", storedUser);
+        when(sessionStarter.startPendingSecondFactor(storedUser, "001234")).thenReturn(pending);
+        doThrow(new ExternalServiceException("No fue posible enviar el correo. Intenta más tarde."))
+                .when(notificationSender).send(eq(EMAIL), anyString());
+
+        assertUnavailable("No fue posible enviar el código de verificación. Intenta más tarde.",
+                () -> login.login(EMAIL, "Clave123", "captcha"));
+        verify(sessionStarter).discard(pending);
+    }
+
+    @Test
+    @DisplayName("ADR-007: si reCAPTCHA no responde, 503 sin buscar al usuario ni crear sesión")
+    void captchaNoDisponible() {
+        when(captchaVerifier.verify("captcha")).thenThrow(new ExternalServiceException("captcha caído"));
+
+        assertUnavailable("captcha caído", () -> login.login(EMAIL, "Clave123", "captcha"));
+        verifyNoInteractions(userRepository, sessionStarter, notificationSender);
     }
 
     @Test
