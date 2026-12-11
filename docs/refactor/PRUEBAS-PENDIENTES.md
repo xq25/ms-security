@@ -27,6 +27,10 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 |---|---|---|---|---|---|
 | Z-1 | Decisión de acceso desde el front | `authorize` y `permissions-validation` con un token de cada rol, desde el navegador | Las mismas respuestas que antes del refactor; sin errores de CORS | #23 | Pendiente |
 | Z-2 | Interceptor | Ruta protegida sin token, con token vencido y con un rol sin permiso | 401 "Token inválido o sesión expirada." / 403 "No tienes permiso para realizar esta acción." | #23 | Pendiente |
+| Z-3 | Pertenencia de usuarios | Con un usuario que solo tenga `Patient` (o `Doctor`): `GET` y `PUT /api/users/{su id}` y `/{id de otro}`; `GET /api/users/email/{correo de otro}`; `GET /api/users` | Lo propio: 200. Lo ajeno y el listado: 404 "Usuario no encontrado" (si el rol tiene la ruta; si no, 403 del interceptor) | `fix/fase-4-pertenencia` | Pendiente |
+| Z-4 | Pertenencia de perfiles | Mismo usuario: `GET /api/profiles/user/{su id}` y `/{id de otro}`, `PUT` y `DELETE /api/profiles/{perfil de otro}`, `POST /api/profiles` con el `user` de otro en el cuerpo | Lo propio: 200. Lo ajeno: 404. El `POST` crea el perfil a nombre de quien pide | `fix/fase-4-pertenencia` | Pendiente |
+| Z-5 | Pertenencia de fotos | Mismo usuario: quitar la foto de su perfil desde el front (`resetPhoto`) y `DELETE /api/photos/delete?url={foto de otro}` | La propia se borra. La ajena: 404 "Foto no encontrada" y el archivo sigue en el volumen | `fix/fase-4-pertenencia` | Pendiente |
+| Z-6 | Administradores | Repetir Z-3 a Z-5 con un usuario `admin` y con uno `Security Admin` | Todo responde 200 | `fix/fase-4-pertenencia` | Pendiente |
 
 ## Persistencia
 

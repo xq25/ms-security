@@ -3,6 +3,8 @@ package backend.ms_security.platform.security;
 import backend.ms_security.access.application.AuthorizationDecision;
 import backend.ms_security.access.application.AuthorizationService;
 import backend.ms_security.access.application.ValidationResult;
+import backend.ms_security.access.application.port.out.Actor;
+import backend.ms_security.user.domain.User;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,8 +39,10 @@ class SecurityInterceptorTest {
         return new MockHttpServletRequest(method, uri);
     }
 
+    // Con SUCCESS siempre hay usuario: AuthorizationService solo concede permiso a un token válido.
     private static AuthorizationDecision decision(ValidationResult result) {
-        return new AuthorizationDecision(result, null, List.of());
+        User user = result == ValidationResult.INVALID_TOKEN ? null : new User("u-1", "Ana", "ana@test.local", null);
+        return new AuthorizationDecision(result, user, List.of("Patient"));
     }
 
     private JsonNode body() throws Exception {
@@ -62,6 +66,29 @@ class SecurityInterceptorTest {
 
         assertTrue(interceptor.preHandle(request, response, new Object()));
         assertEquals("", response.getContentAsString());
+    }
+
+    @Test
+    @DisplayName("ADR-008: con permiso deja en la petición quién la hace (Actor), para la pertenencia")
+    void guardaElActor() throws Exception {
+        MockHttpServletRequest request = request("GET", "/api/profiles/user/u-1");
+        request.addHeader("Authorization", "Bearer token-de-prueba");
+        when(authorizationService.evaluate(any(), any(), any())).thenReturn(decision(ValidationResult.SUCCESS));
+
+        interceptor.preHandle(request, response, new Object());
+
+        assertEquals(new Actor("u-1", List.of("Patient")), request.getAttribute(RequestCurrentActor.ATTRIBUTE));
+    }
+
+    @Test
+    @DisplayName("ADR-008: sin permiso no deja Actor en la petición")
+    void sinPermisoNoHayActor() throws Exception {
+        MockHttpServletRequest request = request("GET", "/api/users");
+        when(authorizationService.evaluate(any(), any(), any())).thenReturn(decision(ValidationResult.PERMISSION_DENIED));
+
+        interceptor.preHandle(request, response, new Object());
+
+        assertNull(request.getAttribute(RequestCurrentActor.ATTRIBUTE));
     }
 
     @Test

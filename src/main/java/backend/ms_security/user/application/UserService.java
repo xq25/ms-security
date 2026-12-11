@@ -1,5 +1,6 @@
 package backend.ms_security.user.application;
 
+import backend.ms_security.access.application.OwnershipPolicy;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
@@ -16,6 +17,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * Usuarios. Lectura y edición por id o correo: solo el dueño o un administrador; listado: solo administradores.
+ * Un usuario ajeno responde igual que uno inexistente (ADR-008, D-6).
+ */
 @Service
 public class UserService {
 
@@ -25,35 +30,40 @@ public class UserService {
     private final UserRoleRepository theUserRoleRepository;
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
+    private final OwnershipPolicy ownership;
 
     public UserService(UserRepository theUserRepository,
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
-            ClinicalRelationChecker clinicalRelationChecker) {
+            ClinicalRelationChecker clinicalRelationChecker,
+            OwnershipPolicy ownership) {
         this.theUserRepository = theUserRepository;
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
         this.theUserRoleRepository = theUserRoleRepository;
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
+        this.ownership = ownership;
     }
 
+    /** Solo administradores (ADR-008). */
     public List<User> find() {
+        if (!this.ownership.isAdmin()) throw new NotFoundException("Usuario no encontrado");
         return this.theUserRepository.findAll();
     }
 
     public User findById(String id) {
-        User theUser = this.theUserRepository.findById(id).orElse(null);
-        if (theUser == null) throw new NotFoundException("Usuario no encontrado");
-        return theUser;
+        return this.theUserRepository.findById(id)
+                .filter(user -> this.ownership.allows(user.getId()))
+                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
     public User findByEmail(String email) {
-        User theUser = this.theUserRepository.findByEmail(email).orElse(null);
-        if (theUser == null) throw new NotFoundException("Usuario no encontrado");
-        return theUser;
+        return this.theUserRepository.findByEmail(email)
+                .filter(user -> this.ownership.allows(user.getId()))
+                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
     public User create(User newUser) {
@@ -62,8 +72,7 @@ public class UserService {
     }
 
     public User update(String id, User newUser) {
-        User actualUser = this.theUserRepository.findById(id).orElse(null);
-        if (actualUser == null) throw new NotFoundException("Usuario no encontrado");
+        User actualUser = this.findById(id);
         actualUser.setName(newUser.getName());
         actualUser.setEmail(newUser.getEmail());
         actualUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));

@@ -3,7 +3,9 @@ package backend.ms_security.platform.security;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import backend.ms_security.access.application.ValidationResult;
+import backend.ms_security.access.application.AuthorizationDecision;
 import backend.ms_security.access.application.AuthorizationService;
+import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.shared.api.BearerToken;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,11 +44,15 @@ public class SecurityInterceptor implements HandlerInterceptor {
 
         log.debug("{} {}", request.getMethod(), request.getRequestURI());
 
-        ValidationResult result = this.authorizationService.evaluate(
+        AuthorizationDecision decision = this.authorizationService.evaluate(
                 BearerToken.from(request), request.getRequestURI(), request.getMethod()
-        ).getResult();
+        );
+        ValidationResult result = decision.getResult();
 
         if (result == ValidationResult.SUCCESS) {
+            // Quién pide, para la pertenencia (ADR-008): se resuelve una sola vez, aquí.
+            request.setAttribute(RequestCurrentActor.ATTRIBUTE,
+                    new Actor(decision.getUser().getId(), decision.getRoleNames()));
             return true;
         }
 

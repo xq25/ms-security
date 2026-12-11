@@ -1,5 +1,7 @@
 package backend.ms_security.user.api;
 
+import backend.ms_security.support.TestCurrentActor;
+import backend.ms_security.user.application.port.out.ProfileRepository;
 import backend.ms_security.user.application.PhotoService;
 import backend.ms_security.user.application.port.out.PhotoStorage;
 import backend.ms_security.user.application.port.out.PhotoUpload;
@@ -34,7 +36,9 @@ class PhotoControllerTest {
     @BeforeEach
     void setUp() {
         storage = mock(PhotoStorage.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new PhotoController(new PhotoService(storage))).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new PhotoController(new PhotoService(storage,
+                mock(ProfileRepository.class),
+                TestCurrentActor.admin().policy()))).build();
     }
 
     @Test

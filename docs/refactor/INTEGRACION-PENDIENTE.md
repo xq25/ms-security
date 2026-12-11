@@ -35,6 +35,7 @@ Cambios que hacen falta **fuera de ms-security** para que todo quede enlazado de
 | F-4 | Dejar de enviar `defaultRoleId` en el registro (`side-register.component.ts:225`, `RegisterRequest.ts`) y quitar `securityRoles.patientRole` del `environment` si nada más lo usa. Opcional: el servidor ya lo ignora | S-1 ([ADR-014](../adr/ADR-014-autenticacion-y-sesiones.md)) | Hecho (#16) | — | Pendiente |
 | F-5 | Mostrar un mensaje genérico ante un 500, leyendo `ApiResponse.message` si ms-security pasa a responderlo | D-10 | Pendiente de decisión | D-10 | Pendiente |
 | F-6 | Registro de doctor y paciente: hoy el front llama a `register/doctor` y `register/patient` de ms-clasificator (`internal-services.service.ts:40`, `:48`), públicos y sin `secretKey`. Se adapta al flujo que se decida | D-9 | Según la decisión | [ADR-016](../adr/ADR-016-registros-publicos-de-ms-clasificator.md) aceptado, C-2 | Pendiente |
+| F-7 | Los formularios de crear y editar paciente y doctor (`ms-clasificator/patient/list` y `doctor/list`, `getUsers` en las líneas 158, 220, 195 y 255) cargan `GET /api/users` para elegir el usuario. Ese listado ahora es solo para administradores: un no administrador recibe 404 y el formulario muestra "Error al cargar el catálogo de usuarios". Si un doctor debe crear pacientes, el front necesita otra forma de elegir el usuario (por ejemplo, buscarlo por correo con una ruta nueva) | ADR-008 | Hecho (`fix/fase-4-pertenencia`) | Decidir quién crea pacientes (matriz 5.3: hoy solo administradores tienen `GET /api/users`) | Pendiente |
 
 ## ms-clasificator
 

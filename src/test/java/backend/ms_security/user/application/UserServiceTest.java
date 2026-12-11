@@ -1,5 +1,7 @@
 package backend.ms_security.user.application;
 
+import backend.ms_security.access.application.OwnershipPolicy;
+import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
@@ -46,6 +48,9 @@ class UserServiceTest {
     @Mock private UserRoleRepository userRoleRepository;
     @Spy  private Sha256PasswordHasher passwordHasher = new Sha256PasswordHasher();
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
+    // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
+    private final TestCurrentActor actor = TestCurrentActor.admin();
+    @Spy  private OwnershipPolicy ownership = actor.policy();
 
     @InjectMocks private UserService userService;
 
@@ -71,7 +76,7 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO P-1/P-2: findById devuelve cualquier usuario, con su hash de contraseña")
+        @DisplayName("BUG CONOCIDO P-2: findById devuelve el usuario con su hash de contraseña")
         void findByIdDevuelveCualquierUsuario() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
@@ -163,13 +168,16 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO P-1: actualiza cualquier id: el servicio no sabe quién pide el cambio")
-        void actualizaCualquierUsuario() {
+        @DisplayName("P-1 corregido: un usuario no puede actualizar a otro: 404 y no guarda")
+        void noActualizaAOtro() {
             User otro = new User("otro-id", "Luis", "luis@test.local", "hash");
             when(userRepository.findById("otro-id")).thenReturn(Optional.of(otro));
+            actor.as(USER_ID, "Patient");
 
-            assertDoesNotThrow(() -> userService.update("otro-id", new User(null, "Hackeado", "atacante@test.local", "nueva")));
-            assertEquals("atacante@test.local", otro.getEmail());
+            assertNotFound("Usuario no encontrado",
+                    () -> userService.update("otro-id", new User(null, "Hackeado", "atacante@test.local", "nueva")));
+            assertEquals("luis@test.local", otro.getEmail());
+            verify(userRepository, never()).save(any());
         }
 
         @Test
@@ -296,6 +304,65 @@ class UserServiceTest {
             assertNotFound("Usuario o perfil no encontrado", () -> userService.removeProfile("x", "pr-1"));
             assertNotFound("Usuario o sesión no encontrado", () -> userService.addSession("x", "s-1"));
             assertNotFound("Usuario o sesión no encontrado", () -> userService.removeSession("x", "s-1"));
+        }
+    }
+
+    @Nested
+    @DisplayName("pertenencia (ADR-008)")
+    class Pertenencia {
+
+        private final User otro = new User("otro-id", "Luis", "luis@test.local", "hash");
+
+        @Test
+        @DisplayName("el dueño lee y actualiza su usuario")
+        void dueno() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
+            actor.as(USER_ID, "Patient");
+
+            assertSame(stored, userService.findById(USER_ID));
+            assertSame(stored, userService.findByEmail("ana@test.local"));
+            assertDoesNotThrow(() -> userService.update(USER_ID, new User(null, "Ana María", "ana@test.local", "Clave123")));
+        }
+
+        @Test
+        @DisplayName("P-1 corregido: un usuario ajeno responde igual que uno inexistente (404)")
+        void ajeno() {
+            when(userRepository.findById("otro-id")).thenReturn(Optional.of(otro));
+            when(userRepository.findByEmail("luis@test.local")).thenReturn(Optional.of(otro));
+            actor.as(USER_ID, "Patient", "Doctor");
+
+            assertNotFound("Usuario no encontrado", () -> userService.findById("otro-id"));
+            assertNotFound("Usuario no encontrado", () -> userService.findByEmail("luis@test.local"));
+        }
+
+        @Test
+        @DisplayName("el listado es solo para administradores")
+        void listado() {
+            actor.as(USER_ID, "Doctor");
+
+            assertNotFound("Usuario no encontrado", () -> userService.find());
+            verify(userRepository, never()).findAll();
+        }
+
+        @Test
+        @DisplayName("admin y Security Admin (o security-admin) leen y actualizan cualquier usuario")
+        void administradores() {
+            when(userRepository.findById("otro-id")).thenReturn(Optional.of(otro));
+
+            for (String role : new String[]{"admin", "Security Admin", "security-admin"}) {
+                actor.as(USER_ID, "Patient", role);
+                assertSame(otro, userService.findById("otro-id"), role);
+            }
+        }
+
+        @Test
+        @DisplayName("sin usuario en la petición no pasa nadie")
+        void sinActor() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.none();
+
+            assertNotFound("Usuario no encontrado", () -> userService.findById(USER_ID));
         }
     }
 }

@@ -20,7 +20,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios | S-1 | Adelantada | Corregido (`fix/registro-rol-por-defecto`) |
 | 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor` | S-14 | Adelantada | Corregido (`fix/assign-role-secret-key`) |
 | 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
-| 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Pendiente (solución acordada) |
+| 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | En curso: pertenencia corregida (P-1, P-3, P-6, `fix/fase-4-pertenencia`); contraseña pendiente (P-2, P-4, P-5) |
 | 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda como mejora futura (sección 10) |
 | 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | Pendiente |
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
@@ -172,6 +172,7 @@ src/main/java/backend/ms_security/
 | P-4 | El PUT de usuario vuelve a cifrar lo que recibe. La pantalla de perfil del front reenvía el hash en cada guardado (`profile.component.ts:95`, y también dentro del `user` del perfil, línea 165), así que guardar el perfil cambia la contraseña de inicio de sesión. Si llega `password: null` (edición de usuario del admin, `users/list.component.ts` modo 2) `convertSHA256(null)` probablemente falla. | `UserService.update` |
 | P-5 | El flujo "olvidé mi contraseña" guarda la contraseña nueva con el mismo `PUT /api/users/{id}` (`forgot-password.component.ts:191`). Al separar el cambio de contraseña, este flujo necesita la ruta nueva. | front |
 | P-6 | `DELETE /api/photos/delete?url=...` borra cualquier foto por URL, sin comprobar de quién es. | `PhotoController` |
+| P-7 | `PUT /api/profiles/{id}` acepta cualquier URL en `photo`; con la regla de P-6, un usuario podría apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién subió cada foto (fase 7). Hallado en la fase 4. | `ProfileService.update` |
 
 **Solución acordada (2026-12-08, plan aprobado por el equipo para ejecutarse dentro de este refactor):**
 
@@ -449,7 +450,7 @@ Lo que obliga a cambiar el front, ms-clasificator o la infraestructura (nginx, d
 | 4 | Pertenencia y contraseña (sección 4.1, ADR-008/009) + cambio del front | fix |
 | 5 | Autenticación: S-1, S-2, S-3, S-4, S-5, S-6, S-7 (cada uno con su ADR) | fix |
 | 6 | Permisos: D-5, script de inicialización, exportar y conciliar Atlas, asignar la matriz | feat |
-| 7 | Endurecimiento: límites de intentos, `secretKey`, sesiones sin secretos | fix |
+| 7 | Endurecimiento: límites de intentos, `secretKey`, sesiones sin secretos, dueño de las fotos (P-7) | fix |
 
 Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse justo después de la fase 1 si el equipo lo decide, porque son los huecos explotables con los permisos actuales.
 

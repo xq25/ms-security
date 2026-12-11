@@ -1,5 +1,8 @@
 package backend.ms_security.user.application;
 
+import backend.ms_security.access.application.OwnershipPolicy;
+import backend.ms_security.support.TestCurrentActor;
+import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ProfileRepository;
@@ -8,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -25,6 +29,10 @@ import static org.mockito.Mockito.*;
 class ProfileServiceTest {
 
     @Mock private ProfileRepository profileRepository;
+    @Mock private UserRepository userRepository;
+    // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
+    private final TestCurrentActor actor = TestCurrentActor.admin();
+    @Spy  private OwnershipPolicy ownership = actor.policy();
     @InjectMocks private ProfileService profileService;
 
     private Profile profile() {
@@ -59,13 +67,43 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO P-3: findById y findProfileByUser devuelven el perfil de cualquier usuario")
-    void consultasSinDueno() {
+    @DisplayName("P-3 corregido: el dueño lee su perfil; uno ajeno responde igual que uno inexistente (404)")
+    void consultasConDueno() {
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile()));
         when(profileRepository.findByUserId("u-1")).thenReturn(Optional.ofNullable(profile()));
 
+        actor.as("u-1", "Patient");
         assertDoesNotThrow(() -> profileService.findById("pr-1"));
         assertEquals("u-1", profileService.findProfileByUser("u-1").getUser().getId());
+
+        actor.as("otro", "Patient", "Doctor");
+        assertNotFound("Perfil no encontrado", () -> profileService.findById("pr-1"));
+        assertNotFound("Perfil no encontrado para ese usuario", () -> profileService.findProfileByUser("u-1"));
+        assertNotFound("Perfil no encontrado", () -> profileService.update("pr-1", new Profile()));
+        assertNotFound("Perfil no encontrado", () -> profileService.delete("pr-1"));
+        verify(profileRepository, never()).save(any());
+        verify(profileRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("el listado es solo para administradores; Security Admin también lo es")
+    void listado() {
+        actor.as("u-1", "Patient");
+        assertNotFound("Perfil no encontrado", () -> profileService.find());
+
+        actor.as("u-1", "Security Admin");
+        when(profileRepository.findAll()).thenReturn(List.of(profile()));
+        assertEquals(1, profileService.find().size());
+    }
+
+    @Test
+    @DisplayName("un perfil sin usuario (DBRef roto) solo lo ve un administrador")
+    void perfilSinUsuario() {
+        when(profileRepository.findById("pr-x")).thenReturn(Optional.of(new Profile("pr-x", null, null)));
+
+        assertDoesNotThrow(() -> profileService.findById("pr-x"));
+        actor.as("u-1", "Patient");
+        assertNotFound("Perfil no encontrado", () -> profileService.findById("pr-x"));
     }
 
     @Test
@@ -81,14 +119,29 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO P-3: create guarda el perfil con el usuario que venga en el cuerpo")
-    void createConUsuarioArbitrario() {
+    @DisplayName("un administrador crea el perfil con el usuario del cuerpo")
+    void createAdministrador() {
         Profile body = profile();
         when(profileRepository.save(body)).thenReturn(body);
 
         Profile response = profileService.create(body);
 
         assertEquals("u-1", response.getUser().getId());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @DisplayName("P-3 corregido: cualquier otro crea solo su perfil; el usuario sale del token, no del cuerpo")
+    void createPropio() {
+        Profile body = profile();   // trae al usuario u-1 en el cuerpo
+        User yo = new User("yo", "Yo", "yo@test.local", "hash");
+        when(userRepository.findById("yo")).thenReturn(Optional.of(yo));
+        when(profileRepository.save(body)).thenReturn(body);
+        actor.as("yo", "Patient");
+
+        Profile response = profileService.create(body);
+
+        assertSame(yo, response.getUser());
     }
 
     @Test
@@ -108,8 +161,9 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO P-3: delete borra el perfil de cualquier usuario")
+    @DisplayName("delete: el dueño borra su perfil")
     void delete() {
+        actor.as("u-1", "Patient");
         Profile actual = profile();
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
 

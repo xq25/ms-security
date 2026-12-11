@@ -14,11 +14,12 @@ mvnw test -Dtest='!MsSecurityApplicationTests'
 
 | Código | Comportamiento actual | Prueba | Se corrige con | Estado |
 |---|---|---|---|---|
-| P-1 | `UserService.update` modifica cualquier id: el servicio no sabe quién pide el cambio | `UserServiceTest` | [ADR-008](adr/ADR-008-pertenencia-de-usuarios-y-perfiles.md) | Pendiente |
+| P-1 | `UserService` leía y modificaba cualquier id: el servicio no sabía quién pedía el cambio. Ahora solo el dueño o un administrador; un usuario ajeno responde 404 | `UserServiceTest`, `OwnershipPolicyTest` | [ADR-008](adr/ADR-008-pertenencia-de-usuarios-y-perfiles.md) | **Corregido** (`fix/fase-4-pertenencia`) |
 | P-2 | El hash de la contraseña sale en `GET /api/users/{id}`, `/api/profiles/user/{id}`, `/api/user-role/user/{id}` y `/api/sessions` | `ApiExposureTest`, `UserServiceTest` | [ADR-009](adr/ADR-009-la-contrasena-nunca-sale.md) | Pendiente |
-| P-3 | `ProfileService` lee, crea (con el `user` del cuerpo) y borra perfiles de cualquier usuario | `ProfileServiceTest` | ADR-008 | Pendiente |
+| P-3 | `ProfileService` leía, creaba (con el `user` del cuerpo) y borraba perfiles de cualquier usuario. Ahora solo el dueño o un administrador, y un no administrador crea solo su perfil (el usuario sale del token) | `ProfileServiceTest` | ADR-008 | **Corregido** (`fix/fase-4-pertenencia`) |
 | P-4 | `PUT /api/users/{id}` vuelve a hashear lo que recibe: reenviar el hash guarda el hash del hash. Con `password: null` lanza `NullPointerException` (500) y no guarda | `UserServiceTest`, `Sha256PasswordHasherTest` | ADR-009 | Pendiente — **confirmado** |
-| P-6 | `DELETE /api/photos/delete` borra el archivo que nombre la URL, sea de quien sea | `PhotoServiceTest`, `LocalPhotoStorageTest` | ADR-008 | Pendiente |
+| P-6 | `DELETE /api/photos/delete` borraba el archivo que nombrara la URL, fuera de quien fuera. Ahora solo la foto del perfil propio, o un administrador; otra responde 404. `LocalPhotoStorage` sigue sin comprobar dueño: la regla vive en `PhotoService` | `PhotoServiceTest`, `LocalPhotoStorageTest` | ADR-008 | **Corregido** (`fix/fase-4-pertenencia`) |
+| P-7 | `PUT /api/profiles/{id}` acepta cualquier URL en `photo`: un usuario puede poner en su perfil la URL de la foto de otro y luego borrarla con la regla de P-6. Cerrarlo exige registrar quién subió cada foto. Hallado en la fase 4 | — | Fase 7 (endurecimiento) | Pendiente |
 | S-1 | El registro asignaba el rol que envía el cliente, también `admin`. Ahora asigna siempre `default.role.patient`; `defaultRoleId` se ignora | `RegisterUserTest`, `AuthControllerTest` | [ADR-014](adr/ADR-014-autenticacion-y-sesiones.md) | **Corregido** (`fix/registro-rol-por-defecto`) |
 | S-2 | La clave JWT es aleatoria por instancia: otro arranque no reconoce los tokens | `JjwtTokenAdapterTest` | ADR-014 | Pendiente |
 | S-3 | `getUser` acepta cualquier token vigente sin consultar la sesión; el token no lleva id de sesión; la sesión del registro nace activa sin 2FA | `AuthorizationServiceTest`, `JjwtTokenAdapterTest`, `SessionStarterTest` | ADR-014 | Pendiente — **confirmado** |

@@ -1,16 +1,23 @@
 package backend.ms_security.user.application;
 
+import backend.ms_security.access.application.OwnershipPolicy;
+import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.user.application.port.out.PhotoStorage;
 import backend.ms_security.user.application.port.out.PhotoUpload;
+import backend.ms_security.user.application.port.out.ProfileRepository;
+import backend.ms_security.user.domain.Profile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.ByteArrayInputStream;
+import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -20,7 +27,13 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PhotoServiceTest {
 
+    private static final String MY_PHOTO = "http://localhost:8080/photos/mia.png";
+
     @Mock private PhotoStorage storage;
+    @Mock private ProfileRepository profileRepository;
+    // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
+    private final TestCurrentActor actor = TestCurrentActor.admin();
+    @Spy  private OwnershipPolicy ownership = actor.policy();
     @InjectMocks private PhotoService photoService;
 
     private static PhotoUpload photo(String name, String contentType, byte[] content) {
@@ -57,11 +70,42 @@ class PhotoServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO P-6: borra la foto de cualquier URL, sin comprobar de quién es")
-    void borraCualquierFoto() {
+    @DisplayName("un administrador borra cualquier foto")
+    void administradorBorraCualquierFoto() {
         photoService.deletePhoto("http://localhost:8080/photos/foto-de-otro.png");
 
         verify(storage).delete("http://localhost:8080/photos/foto-de-otro.png");
+    }
+
+    @Test
+    @DisplayName("el dueño borra la foto de su perfil")
+    void duenoBorraSuFoto() {
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.of(new Profile("pr-1", null, MY_PHOTO)));
+        actor.as("u-1", "Patient");
+
+        photoService.deletePhoto(MY_PHOTO);
+
+        verify(storage).delete(MY_PHOTO);
+    }
+
+    @Test
+    @DisplayName("P-6 corregido: una foto que no es la de su perfil responde 404 y no se borra")
+    void fotoAjena() {
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.of(new Profile("pr-1", null, MY_PHOTO)));
+        actor.as("u-1", "Patient");
+
+        assertNotFound("Foto no encontrada", () -> photoService.deletePhoto("http://localhost:8080/photos/foto-de-otro.png"));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    @DisplayName("P-6 corregido: sin perfil no hay foto propia que borrar (404)")
+    void sinPerfil() {
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.empty());
+        actor.as("u-1", "Doctor");
+
+        assertNotFound("Foto no encontrada", () -> photoService.deletePhoto(MY_PHOTO));
+        verifyNoInteractions(storage);
     }
 
     @Test
