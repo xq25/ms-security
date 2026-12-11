@@ -74,3 +74,5 @@ Se prueban deteniendo el contenedor (`docker compose stop <servicio>`) o quitand
 |---|---|---|---|---|---|
 | E-1 | Códigos de error de la fase 2 | Pedir por id un usuario, rol o permiso inexistente; crear un duplicado | 404 o 409 con `ApiResponse` de error y el mensaje del dominio | #20 | Pendiente |
 | L-1 | Registro sin secretos | Revisar los logs del contenedor después de A-1 a A-6 y C-1 | No aparecen tokens, la cabecera `Authorization`, códigos 2FA ni hashes de contraseña; los correos van enmascarados | #19 | Pendiente |
+| L-2 | La sesión sobrevive a un reinicio | Iniciar sesión; `docker compose restart ms-security`; usar la app | Sigue con la misma sesión, sin volver al login (S-2) | `fix/s2-clave-jwt` | Pendiente (requiere I-4) |
+| L-3 | Sin `JWT_SECRET` no arranca | Quitar `JWT_SECRET` (o dejar uno de menos de 64 caracteres) y arrancar | El contenedor se detiene; el log dice "jwt.secret debe tener al menos 64 bytes…" | `fix/s2-clave-jwt` | Pendiente |

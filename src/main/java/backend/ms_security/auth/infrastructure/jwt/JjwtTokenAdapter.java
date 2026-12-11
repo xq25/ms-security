@@ -6,7 +6,6 @@ import backend.ms_security.user.domain.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
 import org.slf4j.Logger;
@@ -14,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
@@ -32,11 +32,29 @@ public class JjwtTokenAdapter implements TokenIssuer, TokenVerifier {
     /** Expiración por defecto en milisegundos. */
     private final Long expiration;
 
-    // BUG CONOCIDO (S-2, fase 5): la clave se genera en cada arranque; las sesiones caen al reiniciar.
-    private final Key secretKey = Keys.secretKeyFor(SignatureAlgorithm.HS512);
+    /** HS512 necesita una clave de al menos 512 bits. */
+    static final int MIN_SECRET_BYTES = 64;
 
-    public JjwtTokenAdapter(@Value("${jwt.expiration}") Long expiration) {
+    // Clave estable desde la configuración (ADR-014, S-2): los tokens sobreviven a un reinicio y sirven en varias
+    // instancias. Rotarla (cambiar jwt.secret) cierra todas las sesiones.
+    private final Key secretKey;
+
+    /**
+     * @throws IllegalStateException si jwt.secret falta o tiene menos de 64 bytes: el servicio no arranca
+     */
+    public JjwtTokenAdapter(@Value("${jwt.secret:}") String secret, @Value("${jwt.expiration}") Long expiration) {
+        this.secretKey = signingKey(secret);
         this.expiration = expiration;
+    }
+
+    private static Key signingKey(String secret) {
+        byte[] bytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException("jwt.secret debe tener al menos " + MIN_SECRET_BYTES
+                    + " bytes para HS512 (tiene " + bytes.length + "). Configúralo con la variable de entorno"
+                    + " JWT_SECRET; por ejemplo: openssl rand -base64 64");
+        }
+        return Keys.hmacShaKeyFor(bytes);
     }
 
     @Override

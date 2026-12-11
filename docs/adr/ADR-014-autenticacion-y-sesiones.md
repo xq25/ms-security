@@ -40,6 +40,25 @@ Hallazgos de autenticación, todos en `SecurityService`, `JwtService` y `Validat
 - Las cuentas que hoy tienen el hash de `"OAUTH_USER"` se tratan igual: el login manual se rechaza con el mismo mensaje genérico que una contraseña incorrecta. Se detectan en el login, sin script.
 - Si el usuario quiere login manual, usa "olvidé mi contraseña".
 
+## Implementación (fase 5, aprobada el 2026-12-11)
+Seis ramas, en este orden:
+
+| # | Rama | Cierra | Depende de |
+|---|---|---|---|
+| 1 | `fix/s2-clave-jwt` | S-2 | — |
+| 2 | `fix/s6-pbkdf2` | S-6 ([ADR-012](ADR-012-hash-de-contrasenas.md)) | — |
+| 3 | `fix/s7-oauth-sin-contrasena` | S-7 | 2 |
+| 4 | `fix/s4-segundo-factor` | S-4 | — |
+| 5 | `fix/s3-token-con-sesion` | S-3 | 1 |
+| 6 | `fix/s5-reset-limitado` | S-5 | 5 |
+
+**Decisiones del 2026-12-11:**
+- **El registro sigue creando una sesión activa sin 2FA** (riesgo aceptado). El front la usa justo después de registrarse: entra al dashboard y llama a `register/patient` de ms-clasificator. Es la cuenta recién creada por la misma persona, así que el segundo factor no protege nada nuevo. S-3 sí exige que el token corresponda a esa sesión.
+- **Mensajes de S-4**, todos con `401`: código incorrecto "Código 2FA inválido" (como hoy); código vencido "El código 2FA expiró. Inicia sesión de nuevo."; quinto intento fallido "Demasiados intentos. Inicia sesión de nuevo.". En los dos últimos casos la sesión pendiente se borra. El front debe mostrar `message` y volver al login.
+- **Hallazgo S-16** (`logout` cierra una sesión ajena con solo su id) queda para la fase 7 ([ADR-015](ADR-015-endurecimiento.md)).
+
+**S-2 (`fix/s2-clave-jwt`):** `JjwtTokenAdapter` firma con `Keys.hmacShaKeyFor(jwt.secret)`. Si `jwt.secret` falta o tiene menos de 64 bytes en UTF-8, el constructor lanza `IllegalStateException` y Spring no arranca; el mensaje nombra la variable `JWT_SECRET`. En Docker se configura con esa variable (I-4 de [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md)).
+
 ## Alternativas consideradas
 - **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.
 - **Mantener el reset como sesión completa.** Se descarta: un enlace de correo daría acceso a todo.
