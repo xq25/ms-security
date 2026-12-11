@@ -64,6 +64,7 @@ class LoginTest {
         when(captchaVerifier.verify("captcha")).thenReturn(true);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
         stubPendingSession(storedUser);
+        when(sessionStarter.secondFactorMinutes()).thenReturn(5L);
 
         Session result = login.login(EMAIL, "Clave123", "captcha").orElseThrow();
 
@@ -73,6 +74,7 @@ class LoginTest {
         assertFalse(result.isActive());
         assertNull(result.getUser());
         verify(notificationSender).send(eq(EMAIL), contains("001234"));
+        verify(notificationSender).send(eq(EMAIL), contains("expira en 5 minutos"));
     }
 
     @Test

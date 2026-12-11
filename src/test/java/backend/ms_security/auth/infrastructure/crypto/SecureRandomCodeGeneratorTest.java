@@ -14,13 +14,15 @@ class SecureRandomCodeGeneratorTest {
     private final SecureRandomCodeGenerator generator = new SecureRandomCodeGenerator();
 
     @Test
-    @DisplayName("BUG CONOCIDO S-4: 6 caracteres, pero solo 10 000 valores: siempre empieza por \"00\"")
-    void soloDiezMilValores() {
+    @DisplayName("S-4 corregido: 6 dígitos con todo el rango 000000-999999, no solo los que empiezan por \"00\"")
+    void seisDigitosReales() {
+        boolean above10k = false;
         for (int i = 0; i < 2_000; i++) {
             String code = generator.generate();
-            assertEquals(6, code.length());
-            assertTrue(code.startsWith("00"), code);
-            assertTrue(Integer.parseInt(code) < 10_000, code);
+            assertTrue(code.matches("\\d{6}"), code);
+            above10k |= Integer.parseInt(code) >= 10_000;
         }
+        // La probabilidad de que 2 000 códigos caigan todos bajo 10 000 es 0,01^2000: imposible en la práctica.
+        assertTrue(above10k);
     }
 }

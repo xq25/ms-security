@@ -5,6 +5,7 @@ import backend.ms_security.auth.application.port.out.TokenIssuer;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.user.domain.User;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
@@ -19,11 +20,20 @@ class SessionStarter {
     private final TokenIssuer tokenIssuer;
     private final TokenVerifier tokenVerifier;
     private final SessionRepository sessionRepository;
+    /** Vigencia del código 2FA en milisegundos (ADR-014, S-4). */
+    private final long secondFactorExpirationMs;
 
-    SessionStarter(TokenIssuer tokenIssuer, TokenVerifier tokenVerifier, SessionRepository sessionRepository) {
+    SessionStarter(TokenIssuer tokenIssuer, TokenVerifier tokenVerifier, SessionRepository sessionRepository,
+            @Value("${auth.second-factor.expiration-ms:300000}") long secondFactorExpirationMs) {
         this.tokenIssuer = tokenIssuer;
         this.tokenVerifier = tokenVerifier;
         this.sessionRepository = sessionRepository;
+        this.secondFactorExpirationMs = secondFactorExpirationMs;
+    }
+
+    /** Minutos de vigencia del código 2FA, para el correo. */
+    long secondFactorMinutes() {
+        return this.secondFactorExpirationMs / 60_000;
     }
 
     /** Sesión activa con un token nuevo (registro y OAuth). BUG CONOCIDO S-3: sin 2FA. */
@@ -31,10 +41,12 @@ class SessionStarter {
         return this.startWithToken(user, this.tokenIssuer.issue(user));
     }
 
-    /** Sesión inactiva con un token nuevo, a la espera del código 2FA (login manual). */
+    /** Sesión inactiva con un token nuevo, a la espera del código 2FA (login manual). El código vence (S-4). */
     Session startPendingSecondFactor(User user, String code2FA) {
         String token = this.tokenIssuer.issue(user);
-        return this.save(new Session(token, this.expirationOf(token), code2FA), user);
+        Session pending = new Session(token, this.expirationOf(token), code2FA);
+        pending.setCode2FAExpiration(new Date(System.currentTimeMillis() + this.secondFactorExpirationMs));
+        return this.save(pending, user);
     }
 
     /** Sesión activa con un token ya emitido (enlace de recuperar contraseña). BUG CONOCIDO S-5. */

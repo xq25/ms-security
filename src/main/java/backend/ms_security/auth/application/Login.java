@@ -95,7 +95,7 @@ public class Login {
 
         String body = "Hola " + user.getName() + ",\n\n"
                 + "Tu código de autenticación de dos factores es: " + code2FA + "\n"
-                + "⚠️ Este código expira en 5 minutos.\n\n"
+                + "⚠️ Este código expira en " + this.sessionStarter.secondFactorMinutes() + " minutos.\n\n"
                 + "Si no solicitaste esto, ignora este mensaje.\n\n"
                 + "El equipo de MS Security";
         try {

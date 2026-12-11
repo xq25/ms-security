@@ -6,6 +6,7 @@ import backend.ms_security.auth.application.Logout;
 import backend.ms_security.auth.application.RegisterUser;
 import backend.ms_security.auth.application.ResetPassword;
 import backend.ms_security.auth.application.VerifySecondFactor;
+import backend.ms_security.shared.domain.exception.UnauthorizedException;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
@@ -153,6 +154,25 @@ class AuthControllerTest {
                         .content("{\"code2FA\":\"999999\",\"sessionId\":\"s-1\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Código 2FA inválido"));
+    }
+
+    @Test
+    @DisplayName("validateCode2FA: 401 con el mensaje del caso de uso si el código venció o se agotaron los intentos (S-4)")
+    void codigo2FAVencidoOAgotado() throws Exception {
+        when(verifySecondFactor.verify("123456", "s-1"))
+                .thenThrow(new UnauthorizedException("El código 2FA expiró. Inicia sesión de nuevo."));
+        when(verifySecondFactor.verify("000000", "s-1"))
+                .thenThrow(new UnauthorizedException("Demasiados intentos. Inicia sesión de nuevo."));
+
+        mockMvc.perform(put("/api/public/security/validateCode2FA").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code2FA\":\"123456\",\"sessionId\":\"s-1\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("El código 2FA expiró. Inicia sesión de nuevo."));
+        mockMvc.perform(put("/api/public/security/validateCode2FA").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code2FA\":\"000000\",\"sessionId\":\"s-1\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Demasiados intentos. Inicia sesión de nuevo."));
     }
 
     @Test

@@ -66,6 +66,20 @@ Seis ramas, en este orden:
   - la contraseña `"OAUTH_USER"`, para cualquier cuenta. Así se cubren las cuentas OAuth viejas sin script, tanto con hash SHA-256 como PBKDF2. Una cuenta manual cuya contraseña real fuera esa cadena tampoco entra; usa "olvidé mi contraseña".
 - El reset sí le pone contraseña a un usuario OAuth, que desde entonces también puede usar el login manual.
 
+**S-4 (`fix/s4-segundo-factor`):**
+- **Código:** `SecureRandomCodeGenerator` usa `nextInt(1_000_000)`.
+- **Campos nuevos en `Session`:** `code2FAExpiration` y `failedAttempts`. No salen en `SessionResponse`.
+- **Vencimiento:** `SessionStarter` fija el vencimiento en `auth.second-factor.expiration-ms`, 300 000 por defecto. El correo dice los minutos que salen de esa configuración.
+- **`VerifySecondFactor`:**
+  - Ignora las sesiones ya activas.
+  - Trata como vencida una sesión pendiente sin vencimiento, creada antes de esta rama.
+  - Compara el código en tiempo constante.
+  - Al activar la sesión borra el código, que no sirve una segunda vez.
+- **Respuestas:**
+  - Código incorrecto: devuelve vacío, el controlador responde 401 "Código 2FA inválido" y el intento se cuenta.
+  - Código vencido o quinto intento fallido: borra la sesión pendiente y lanza `UnauthorizedException`, nueva en `shared/domain/exception` y que responde 401 en `GlobalExceptionHandler`.
+- **Límite:** peticiones simultáneas podrían superar los 5 intentos por poco, porque el contador no es atómico. El límite de peticiones por IP es S-12 (fase 7).
+
 ## Alternativas consideradas
 - **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.
 - **Mantener el reset como sesión completa.** Se descarta: un enlace de correo daría acceso a todo.
