@@ -7,7 +7,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.PermissionRepository;
 import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
-import backend.ms_security.auth.infrastructure.jwt.JwtService;
+import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
@@ -37,7 +37,7 @@ class ValidatorsServiceTest {
     private static final String TOKEN = "token-de-prueba";
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
 
-    @Mock private JwtService jwtService;
+    @Mock private TokenVerifier tokenVerifier;
     @Mock private PermissionRepository permissionRepository;
     @Mock private UserRepository userRepository;
     @Mock private RolePermissionRepository rolePermissionRepository;
@@ -62,8 +62,8 @@ class ValidatorsServiceTest {
     }
 
     private void tokenValido() {
-        when(jwtService.validateToken(TOKEN)).thenReturn(true);
-        when(jwtService.getUserFromToken(TOKEN)).thenReturn(user);
+        when(tokenVerifier.isValid(TOKEN)).thenReturn(true);
+        when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
     }
 
@@ -117,8 +117,8 @@ class ValidatorsServiceTest {
 
     @Test
     void tokenInvalido_devuelveInvalidTokenSinUsuario() {
-        when(jwtService.validateToken(TOKEN)).thenReturn(false);
-        when(jwtService.getUserFromToken(TOKEN)).thenReturn(null);
+        when(tokenVerifier.isValid(TOKEN)).thenReturn(false);
+        when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.empty());
 
         AuthorizationDecision decision = validatorsService.evaluateRolePermission(request, "/api/patients/12", "GET");
 
@@ -134,7 +134,7 @@ class ValidatorsServiceTest {
                 new MockHttpServletRequest(), "/api/patients/12", "GET");
 
         assertEquals(ValidationResult.INVALID_TOKEN, decision.getResult());
-        verifyNoInteractions(jwtService);
+        verifyNoInteractions(tokenVerifier);
     }
 
     // ---- Caracterización de la fase 1 (ADR-005) ----
@@ -183,18 +183,18 @@ class ValidatorsServiceTest {
         User result = validatorsService.getUser(request);
 
         assertEquals(USER_ID, result.getId());
-        verify(jwtService).validateToken(TOKEN);
-        verify(jwtService).getUserFromToken(TOKEN);
+        verify(tokenVerifier).isValid(TOKEN);
+        verify(tokenVerifier).userFrom(TOKEN);
         verify(userRepository).findById(USER_ID);
-        verifyNoMoreInteractions(jwtService, userRepository);
+        verifyNoMoreInteractions(tokenVerifier, userRepository);
         verifyNoInteractions(permissionRepository, rolePermissionRepository, userRoleRepository);
     }
 
     @Test
     @DisplayName("token vigente pero de un usuario borrado: no hay usuario")
     void usuarioBorrado() {
-        when(jwtService.validateToken(TOKEN)).thenReturn(true);
-        when(jwtService.getUserFromToken(TOKEN)).thenReturn(user);
+        when(tokenVerifier.isValid(TOKEN)).thenReturn(true);
+        when(tokenVerifier.userFrom(TOKEN)).thenReturn(Optional.of(user));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
 
         assertNull(validatorsService.getUser(request));

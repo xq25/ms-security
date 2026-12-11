@@ -3,11 +3,11 @@ package backend.ms_security.user.application;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
+import backend.ms_security.auth.application.port.out.PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
-import backend.ms_security.integration.infrastructure.http.ClasificatorService;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
+import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ProfileRepository;
@@ -23,21 +23,21 @@ public class UserService {
     private final ProfileRepository theProfileRepository;
     private final SessionRepository theSessionRepository;
     private final UserRoleRepository theUserRoleRepository;
-    private final EncryptionService theEncryption;
-    private final ClasificatorService clasificatorService;
+    private final PasswordHasher passwordHasher;
+    private final ClinicalRelationChecker clinicalRelationChecker;
 
     public UserService(UserRepository theUserRepository,
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
             UserRoleRepository theUserRoleRepository,
-            EncryptionService theEncryption,
-            ClasificatorService clasificatorService) {
+            PasswordHasher passwordHasher,
+            ClinicalRelationChecker clinicalRelationChecker) {
         this.theUserRepository = theUserRepository;
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
         this.theUserRoleRepository = theUserRoleRepository;
-        this.theEncryption = theEncryption;
-        this.clasificatorService = clasificatorService;
+        this.passwordHasher = passwordHasher;
+        this.clinicalRelationChecker = clinicalRelationChecker;
     }
 
     public List<User> find() {
@@ -57,7 +57,7 @@ public class UserService {
     }
 
     public User create(User newUser) {
-        newUser.setPassword(this.theEncryption.convertSHA256(newUser.getPassword()));
+        newUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));
         return this.theUserRepository.save(newUser);
     }
 
@@ -66,7 +66,7 @@ public class UserService {
         if (actualUser == null) throw new NotFoundException("Usuario no encontrado");
         actualUser.setName(newUser.getName());
         actualUser.setEmail(newUser.getEmail());
-        actualUser.setPassword(this.theEncryption.convertSHA256(newUser.getPassword()));
+        actualUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));
         this.theUserRepository.save(actualUser);
         return actualUser;
     }
@@ -74,7 +74,7 @@ public class UserService {
     public void delete(String id) {
         User theUser = this.theUserRepository.findById(id).orElse(null);
         if (theUser == null) throw new NotFoundException("Usuario no encontrado");
-        if (this.clasificatorService.existRelation(theUser.getId())) {
+        if (this.clinicalRelationChecker.hasClinicalRelation(theUser.getId())) {
             throw new ConflictException("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema");
         }
         Profile userProfile = this.theProfileRepository.findByUserId(theUser.getId()).orElse(null);

@@ -1,18 +1,20 @@
 package backend.ms_security.user.infrastructure.storage;
 
-import backend.ms_security.user.application.port.out.PhotoStorageService;
+import backend.ms_security.user.application.port.out.PhotoStorage;
+import backend.ms_security.user.application.port.out.PhotoUpload;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.UUID;
 
-@Service
-public class LocalPhotoStorageService implements PhotoStorageService {
+/** Guarda las fotos en una carpeta local (volumen del contenedor) (ADR-007). */
+@Component
+public class LocalPhotoStorage implements PhotoStorage {
 
     // En tu application.properties defines: app.storage.location=uploads/photos
     private final String storageLocation;
@@ -20,17 +22,17 @@ public class LocalPhotoStorageService implements PhotoStorageService {
     // En tu application.properties defines: app.base.url=http://localhost:8080
     private final String baseUrl;
 
-    public LocalPhotoStorageService(@Value("${app.storage.location}") String storageLocation,
+    public LocalPhotoStorage(@Value("${app.storage.location}") String storageLocation,
             @Value("${app.base.url}") String baseUrl) {
         this.storageLocation = storageLocation;
         this.baseUrl = baseUrl;
     }
 
     @Override
-    public String store(MultipartFile file) {
+    public String store(PhotoUpload photo) {
         try {
             // Generamos un nombre unico para evitar colisiones
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = UUID.randomUUID() + "_" + photo.originalFilename();
 
             // Creamos la carpeta si no existe
             Path storagePath = Paths.get(storageLocation);
@@ -40,7 +42,9 @@ public class LocalPhotoStorageService implements PhotoStorageService {
 
             // Guardamos el archivo fisicamente
             Path destination = storagePath.resolve(filename);
-            file.transferTo(destination);
+            try (InputStream in = photo.content().open()) {
+                Files.copy(in, destination);
+            }
 
             // Retornamos la URL publica
             return baseUrl + "/photos/" + filename;

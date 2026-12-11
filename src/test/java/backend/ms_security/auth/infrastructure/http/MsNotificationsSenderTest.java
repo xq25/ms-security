@@ -1,4 +1,4 @@
-package backend.ms_security.auth.infrastructure.notification;
+package backend.ms_security.auth.infrastructure.http;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * S-8 (ADR-015): el correo del destinatario se registra enmascarado.
  */
-class NotificationServiceTest {
+class MsNotificationsSenderTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @DisplayName("maskEmail deja la primera letra y el dominio")
@@ -20,6 +20,6 @@ class NotificationServiceTest {
             "@dominio.com, ***"
     })
     void enmascara(String email, String expected) {
-        assertEquals(expected, NotificationService.maskEmail(email));
+        assertEquals(expected, MsNotificationsSender.maskEmail(email));
     }
 }

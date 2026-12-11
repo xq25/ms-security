@@ -8,18 +8,20 @@ import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.captcha.CaptchaService;
-import backend.ms_security.auth.infrastructure.crypto.EncryptionService;
-import backend.ms_security.auth.infrastructure.firebase.FirebaseAuthService;
-import backend.ms_security.auth.infrastructure.jwt.JwtService;
-import backend.ms_security.auth.infrastructure.notification.NotificationService;
+import backend.ms_security.auth.application.port.out.CaptchaVerifier;
+import backend.ms_security.auth.application.port.out.ExternalIdentity;
+import backend.ms_security.auth.application.port.out.ExternalIdentityVerifier;
+import backend.ms_security.auth.application.port.out.NotificationSender;
+import backend.ms_security.auth.application.port.out.SecondFactorCodeGenerator;
+import backend.ms_security.auth.application.port.out.TokenIssuer;
+import backend.ms_security.auth.application.port.out.TokenVerifier;
+import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
-import com.google.firebase.auth.FirebaseToken;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Date;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -43,7 +46,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * Caracterización de SecurityService (ADR-005): fija el comportamiento actual, incluidos los hallazgos
- * del plan marcados como BUG CONOCIDO. Usa el EncryptionService real (SHA-256) para que los casos de
+ * del plan marcados como BUG CONOCIDO. Usa el Sha256PasswordHasher real para que los casos de
  * contraseña reflejen lo que se guarda de verdad.
  */
 @ExtendWith(MockitoExtension.class)
@@ -55,13 +58,15 @@ class SecurityServiceTest {
     private static final Date EXPIRY = new Date(System.currentTimeMillis() + 3_600_000);
 
     @Mock private UserService userService;
-    @Spy  private EncryptionService encryptionService = new EncryptionService();
-    @Mock private JwtService jwtService;
+    @Spy  private Sha256PasswordHasher passwordHasher = new Sha256PasswordHasher();
+    @Mock private TokenIssuer tokenIssuer;
+    @Mock private TokenVerifier tokenVerifier;
+    @Mock private SecondFactorCodeGenerator codeGenerator;
     @Mock private SessionService sessionService;
-    @Mock private FirebaseAuthService firebaseAuthService;
-    @Mock private CaptchaService captchaService;
+    @Mock private ExternalIdentityVerifier identityVerifier;
+    @Mock private CaptchaVerifier captchaVerifier;
     @Mock private ProfileService profileService;
-    @Mock private NotificationService notificationService;
+    @Mock private NotificationSender notificationSender;
     @Mock private ValidatorsService validatorsService;
     @Mock private UserRoleService userRoleService;
     @Mock private RoleService roleService;
@@ -72,10 +77,10 @@ class SecurityServiceTest {
 
     @BeforeEach
     void setUp() {
-        securityService = new SecurityService(userService, encryptionService, jwtService, sessionService,
-                firebaseAuthService, captchaService, profileService, notificationService, validatorsService,
+        securityService = new SecurityService(userService, passwordHasher, tokenIssuer, tokenVerifier, codeGenerator,
+                sessionService, identityVerifier, captchaVerifier, profileService, notificationSender, validatorsService,
                 userRoleService, roleService, 300_000L, "r-patient");
-        storedUser = new User(USER_ID, "Ana", EMAIL, encryptionService.convertSHA256("Clave123"));
+        storedUser = new User(USER_ID, "Ana", EMAIL, passwordHasher.hash("Clave123"));
     }
 
     private Session sessionWithId(String id) {
@@ -86,8 +91,8 @@ class SecurityServiceTest {
 
     /** Stubs comunes de "crear sesión para el usuario": token, sesión guardada y sesión releída. */
     private Session stubNewSession(User user) {
-        when(jwtService.generateToken(user)).thenReturn(TOKEN);
-        when(jwtService.getExpirationFromToken(TOKEN)).thenReturn(EXPIRY);
+        when(tokenIssuer.issue(user)).thenReturn(TOKEN);
+        when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
         when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
         Session reloaded = new Session("s-1", TOKEN, EXPIRY, "NOT-FOUND", user);
         when(sessionService.findById("s-1")).thenReturn(reloaded);
@@ -133,7 +138,7 @@ class SecurityServiceTest {
             assertEquals("s-1", response.getData().getId());
             verify(userService).addProfile(USER_ID, "pr-1");
             verify(userService).addSession(USER_ID, "s-1");
-            verify(notificationService).sendEmail(eq(EMAIL), contains("Gracias por registrarte"));
+            verify(notificationSender).send(eq(EMAIL), contains("Gracias por registrarte"));
         }
 
         @Test
@@ -185,7 +190,7 @@ class SecurityServiceTest {
             assertFalse(response.isSuccess());
             assertEquals("El correo ya está registrado", response.getMessage());
             verify(userService, never()).create(any());
-            verifyNoInteractions(sessionService, notificationService);
+            verifyNoInteractions(sessionService, notificationSender);
         }
 
         @Test
@@ -232,9 +237,9 @@ class SecurityServiceTest {
     class Login {
 
         private void stubLoginSession() {
-            when(jwtService.generateToken(storedUser)).thenReturn(TOKEN);
-            when(jwtService.getExpirationFromToken(TOKEN)).thenReturn(EXPIRY);
-            when(jwtService.generateCode2FA()).thenReturn("001234");
+            when(tokenIssuer.issue(storedUser)).thenReturn(TOKEN);
+            when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
+            when(codeGenerator.generate()).thenReturn("001234");
             when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
             when(sessionService.findById("s-1")).thenReturn(new Session("s-1", TOKEN, EXPIRY, "001234", storedUser));
         }
@@ -242,7 +247,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("con credenciales correctas crea una sesión inactiva con código 2FA, lo envía por correo y responde solo el id")
         void credencialesCorrectas() {
-            when(captchaService.validate("captcha")).thenReturn(true);
+            when(captchaVerifier.verify("captcha")).thenReturn(true);
             when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             stubLoginSession();
 
@@ -258,51 +263,51 @@ class SecurityServiceTest {
             assertFalse(created.isActive());
             assertEquals("001234", created.getCode2FA());
             verify(userService).addSession(USER_ID, "s-1");
-            verify(notificationService).sendEmail(eq(EMAIL), contains("001234"));
+            verify(notificationSender).send(eq(EMAIL), contains("001234"));
         }
 
         @Test
         @DisplayName("con captcha inválido devuelve null sin buscar al usuario")
         void captchaInvalido() {
-            when(captchaService.validate("captcha")).thenReturn(false);
+            when(captchaVerifier.verify("captcha")).thenReturn(false);
 
             assertNull(securityService.login(new User(EMAIL, "Clave123"), "captcha"));
-            verifyNoInteractions(userService, sessionService, notificationService);
+            verifyNoInteractions(userService, sessionService, notificationSender);
         }
 
         @Test
         @DisplayName("con contraseña incorrecta devuelve null y no crea sesión")
         void contrasenaIncorrecta() {
-            when(captchaService.validate("captcha")).thenReturn(true);
+            when(captchaVerifier.verify("captcha")).thenReturn(true);
             when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
 
             assertNull(securityService.login(new User(EMAIL, "otra"), "captcha"));
-            verifyNoInteractions(sessionService, notificationService);
+            verifyNoInteractions(sessionService, notificationSender);
         }
 
         @Test
         @DisplayName("si el correo no existe devuelve null")
         void usuarioInexistente() {
-            when(captchaService.validate("captcha")).thenReturn(true);
+            when(captchaVerifier.verify("captcha")).thenReturn(true);
             when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
 
             assertNull(securityService.login(new User(EMAIL, "Clave123"), "captcha"));
-            verifyNoInteractions(sessionService, notificationService);
+            verifyNoInteractions(sessionService, notificationSender);
         }
 
         @Test
         @DisplayName("BUG CONOCIDO S-7: un usuario OAuth entra por login manual con la contraseña \"OAUTH_USER\"")
         void usuarioOAuthConContrasenaFija() {
-            User oauthUser = new User(USER_ID, "Ana", EMAIL, encryptionService.convertSHA256("OAUTH_USER"));
+            User oauthUser = new User(USER_ID, "Ana", EMAIL, passwordHasher.hash("OAUTH_USER"));
             storedUser = oauthUser;
-            when(captchaService.validate("captcha")).thenReturn(true);
+            when(captchaVerifier.verify("captcha")).thenReturn(true);
             when(userService.findByEmail(EMAIL)).thenReturn(oauthUser);
             stubLoginSession();
 
             Session result = securityService.login(new User(EMAIL, "OAUTH_USER"), "captcha");
 
             assertNotNull(result);
-            verify(notificationService).sendEmail(eq(EMAIL), contains("001234"));
+            verify(notificationSender).send(eq(EMAIL), contains("001234"));
         }
     }
 
@@ -310,17 +315,14 @@ class SecurityServiceTest {
     @DisplayName("loginOAuth (Google, GitHub, Microsoft)")
     class LoginOAuth {
 
-        private FirebaseToken firebaseToken() {
-            FirebaseToken token = mock(FirebaseToken.class);
-            when(token.getEmail()).thenReturn(EMAIL);
-            when(token.getName()).thenReturn("Ana");
-            return token;
+        private ExternalIdentity identity() {
+            return new ExternalIdentity(EMAIL, "Ana");
         }
 
         @Test
         @DisplayName("con token de Firebase inválido devuelve null")
         void tokenInvalido() {
-            when(firebaseAuthService.verifyToken("id-token")).thenReturn(null);
+            when(identityVerifier.verify("id-token")).thenReturn(Optional.empty());
 
             assertNull(securityService.loginOAuthGoogle("id-token"));
             verifyNoInteractions(userService, sessionService);
@@ -329,8 +331,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("usuario existente: no lo crea y devuelve una sesión activa, sin 2FA")
         void usuarioExistente() {
-            FirebaseToken token = firebaseToken();
-            when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
+            ExternalIdentity token = identity();
+            when(identityVerifier.verify("id-token")).thenReturn(Optional.of(token));
             when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
             Session reloaded = stubNewSession(storedUser);
 
@@ -339,14 +341,14 @@ class SecurityServiceTest {
             assertSame(reloaded, result);
             assertTrue(capturedCreatedSession().isActive());
             verify(userService, never()).create(any());
-            verifyNoInteractions(notificationService);
+            verifyNoInteractions(notificationSender);
         }
 
         @Test
         @DisplayName("BUG CONOCIDO S-7: usuario nuevo se crea con la contraseña \"OAUTH_USER\" y un perfil vacío")
         void usuarioNuevo() {
-            FirebaseToken token = firebaseToken();
-            when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
+            ExternalIdentity token = identity();
+            when(identityVerifier.verify("id-token")).thenReturn(Optional.of(token));
             when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
             when(userService.create(any(User.class))).thenReturn(storedUser);
             when(profileService.create(any(Profile.class))).thenReturn(new Profile("pr-1", null, null));
@@ -365,10 +367,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si Firebase no trae nombre usa el correo como nombre")
         void sinNombre() {
-            FirebaseToken token = mock(FirebaseToken.class);
-            when(token.getEmail()).thenReturn(EMAIL);
-            when(token.getName()).thenReturn(null);
-            when(firebaseAuthService.verifyToken("id-token")).thenReturn(token);
+            ExternalIdentity token = new ExternalIdentity(EMAIL, null);
+            when(identityVerifier.verify("id-token")).thenReturn(Optional.of(token));
             when(userService.findByEmail(EMAIL)).thenThrow(new NotFoundException("Usuario no encontrado"));
             when(userService.create(any(User.class))).thenReturn(storedUser);
             when(profileService.create(any(Profile.class))).thenReturn(new Profile("pr-1", null, null));
@@ -390,22 +390,22 @@ class SecurityServiceTest {
         @DisplayName("si el correo existe envía un enlace con un token temporal de rest.expiration ms")
         void correoExistente() {
             when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
-            when(jwtService.generateTemporalToken(storedUser, 300_000L)).thenReturn("reset-token");
+            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
 
             securityService.resetPassword(EMAIL);
 
-            verify(notificationService).sendEmail(eq(EMAIL), contains("?token=reset-token"));
+            verify(notificationSender).send(eq(EMAIL), contains("?token=reset-token"));
         }
 
         @Test
         @DisplayName("BUG CONOCIDO B-2: el enlace apunta siempre a http://localhost:4200")
         void enlaceFijoALocalhost() {
             when(userService.findByEmail(EMAIL)).thenReturn(storedUser);
-            when(jwtService.generateTemporalToken(storedUser, 300_000L)).thenReturn("reset-token");
+            when(tokenIssuer.issueTemporal(storedUser, 300_000L)).thenReturn("reset-token");
 
             securityService.resetPassword(EMAIL);
 
-            verify(notificationService).sendEmail(eq(EMAIL), contains("http://localhost:4200/reset-password?token=reset-token"));
+            verify(notificationSender).send(eq(EMAIL), contains("http://localhost:4200/reset-password?token=reset-token"));
         }
 
         @Test
@@ -415,7 +415,7 @@ class SecurityServiceTest {
 
             securityService.resetPassword(EMAIL);
 
-            verifyNoInteractions(jwtService, notificationService);
+            verifyNoInteractions(tokenIssuer, notificationSender);
         }
     }
 
@@ -426,8 +426,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("BUG CONOCIDO S-5: convierte el token del correo en una sesión activa y completa del usuario")
         void sesionCompleta() {
-            when(jwtService.getUserFromToken("reset-token")).thenReturn(storedUser);
-            when(jwtService.getExpirationFromToken("reset-token")).thenReturn(EXPIRY);
+            when(tokenVerifier.userFrom("reset-token")).thenReturn(Optional.of(storedUser));
+            when(tokenVerifier.expirationOf("reset-token")).thenReturn(Optional.of(EXPIRY));
             when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(false);
             when(sessionService.create(any(Session.class))).thenReturn(sessionWithId("s-1"));
             Session reloaded = new Session("s-1", "reset-token", EXPIRY, "NOT-FOUND", storedUser);
@@ -446,7 +446,7 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el token no es válido devuelve null")
         void tokenInvalido() {
-            when(jwtService.getUserFromToken("malo")).thenReturn(null);
+            when(tokenVerifier.userFrom("malo")).thenReturn(Optional.empty());
 
             assertNull(securityService.getTemporalSession("malo"));
             verifyNoInteractions(sessionService);
@@ -455,8 +455,8 @@ class SecurityServiceTest {
         @Test
         @DisplayName("si el token ya está en una sesión cerrada devuelve null")
         void tokenYaUsado() {
-            when(jwtService.getUserFromToken("reset-token")).thenReturn(storedUser);
-            when(jwtService.getExpirationFromToken("reset-token")).thenReturn(EXPIRY);
+            when(tokenVerifier.userFrom("reset-token")).thenReturn(Optional.of(storedUser));
+            when(tokenVerifier.expirationOf("reset-token")).thenReturn(Optional.of(EXPIRY));
             when(sessionService.isTokenAlreadyUsed("reset-token")).thenReturn(true);
 
             assertNull(securityService.getTemporalSession("reset-token"));

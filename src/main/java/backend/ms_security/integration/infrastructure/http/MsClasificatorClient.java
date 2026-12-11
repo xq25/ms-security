@@ -1,19 +1,21 @@
 package backend.ms_security.integration.infrastructure.http;
 
+import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
-@Service
-public class ClasificatorService {
+/** Cliente HTTP de ms-clasificator (ADR-007). */
+@Component
+public class MsClasificatorClient implements ClinicalRelationChecker {
 
-    private static final Logger log = LoggerFactory.getLogger(ClasificatorService.class);
+    private static final Logger log = LoggerFactory.getLogger(MsClasificatorClient.class);
 
     private final String clasificatorUrl;
 
-    public ClasificatorService(@Value("${clasificator.url}") String clasificatorUrl) {
+    public MsClasificatorClient(@Value("${clasificator.url}") String clasificatorUrl) {
         this.clasificatorUrl = clasificatorUrl;
     }
 
@@ -26,7 +28,8 @@ public class ClasificatorService {
      * @param userId ID del usuario
      * @return true si tiene relaciones
      */
-    public boolean existRelation(String userId) {
+    @Override
+    public boolean hasClinicalRelation(String userId) {
 
         try {
 

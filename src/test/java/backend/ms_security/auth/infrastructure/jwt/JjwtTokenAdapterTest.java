@@ -16,13 +16,13 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Caracterización de JwtService (ADR-005). Usa JJWT real: no hay nada que simular.
+ * Caracterización de JjwtTokenAdapter (ADR-005). Usa JJWT real: no hay nada que simular.
  */
-class JwtServiceTest {
+class JjwtTokenAdapterTest {
 
     private static final long ONE_HOUR = 3_600_000L;
 
-    private JwtService jwtService;
+    private JjwtTokenAdapter jwtService;
     private User user;
 
     @BeforeEach
@@ -31,9 +31,8 @@ class JwtServiceTest {
         user = new User("665f1c2a9b1e8a3d4c5b6a71", "Ana", "ana@test.local", "hash");
     }
 
-    private JwtService newJwtService() {
-        JwtService service = new JwtService(ONE_HOUR);
-        return service;
+    private JjwtTokenAdapter newJwtService() {
+        return new JjwtTokenAdapter(ONE_HOUR);
     }
 
     private Claims claimsOf(String token) {
@@ -42,15 +41,15 @@ class JwtServiceTest {
     }
 
     @Nested
-    @DisplayName("generateToken / getUserFromToken")
+    @DisplayName("issue / userFrom")
     class GenerateToken {
 
         @Test
         @DisplayName("el token lleva id, nombre y correo, y se reconstruye el usuario sin contraseña")
         void reconstruyeUsuario() {
-            String token = jwtService.generateToken(user);
+            String token = jwtService.issue(user);
 
-            User fromToken = jwtService.getUserFromToken(token);
+            User fromToken = jwtService.userFrom(token).orElseThrow();
 
             assertEquals(user.getId(), fromToken.getId());
             assertEquals("Ana", fromToken.getName());
@@ -61,7 +60,7 @@ class JwtServiceTest {
         @Test
         @DisplayName("BUG CONOCIDO S-3: el token no lleva roles ni id de sesión")
         void sinRolesNiSesion() {
-            Claims claims = claimsOf(jwtService.generateToken(user));
+            Claims claims = claimsOf(jwtService.issue(user));
 
             assertEquals(Set.of("id", "name", "email", "sub", "iat", "exp"), claims.keySet());
         }
@@ -70,17 +69,17 @@ class JwtServiceTest {
         @DisplayName("vence según jwt.expiration")
         void vencimiento() {
             long before = System.currentTimeMillis();
-            Date expiration = jwtService.getExpirationFromToken(jwtService.generateToken(user));
+            Date expiration = jwtService.expirationOf(jwtService.issue(user)).orElseThrow();
 
             long delta = expiration.getTime() - before;
             assertTrue(delta > ONE_HOUR - 5_000 && delta <= ONE_HOUR + 1_000, "delta=" + delta);
         }
 
         @Test
-        @DisplayName("generateTemporalToken usa el vencimiento que se le pasa")
+        @DisplayName("issueTemporal usa el vencimiento que se le pasa")
         void tokenTemporal() {
             long before = System.currentTimeMillis();
-            Date expiration = jwtService.getExpirationFromToken(jwtService.generateTemporalToken(user, 300_000L));
+            Date expiration = jwtService.expirationOf(jwtService.issueTemporal(user, 300_000L)).orElseThrow();
 
             long delta = expiration.getTime() - before;
             assertTrue(delta > 295_000 && delta <= 301_000, "delta=" + delta);
@@ -88,57 +87,41 @@ class JwtServiceTest {
     }
 
     @Nested
-    @DisplayName("validateToken")
+    @DisplayName("isValid")
     class ValidateToken {
 
         @Test
         @DisplayName("un token recién emitido es válido")
         void valido() {
-            assertTrue(jwtService.validateToken(jwtService.generateToken(user)));
+            assertTrue(jwtService.isValid(jwtService.issue(user)));
         }
 
         @Test
         @DisplayName("un token vencido no es válido, ni se puede reconstruir el usuario")
         void vencido() {
-            String token = jwtService.generateTemporalToken(user, -1_000L);
+            String token = jwtService.issueTemporal(user, -1_000L);
 
-            assertFalse(jwtService.validateToken(token));
-            assertNull(jwtService.getUserFromToken(token));
-            assertNull(jwtService.getExpirationFromToken(token));
+            assertFalse(jwtService.isValid(token));
+            assertTrue(jwtService.userFrom(token).isEmpty());
+            assertTrue(jwtService.expirationOf(token).isEmpty());
         }
 
         @Test
         @DisplayName("un texto que no es JWT no es válido")
         void basura() {
-            assertFalse(jwtService.validateToken("no-es-un-jwt"));
-            assertNull(jwtService.getUserFromToken("no-es-un-jwt"));
+            assertFalse(jwtService.isValid("no-es-un-jwt"));
+            assertTrue(jwtService.userFrom("no-es-un-jwt").isEmpty());
         }
 
         @Test
         @DisplayName("BUG CONOCIDO S-2: otra instancia (otro arranque) no reconoce el token: la clave es aleatoria")
         void claveAleatoriaPorInstancia() {
-            String token = jwtService.generateToken(user);
+            String token = jwtService.issue(user);
 
-            JwtService otherStart = newJwtService();
+            JjwtTokenAdapter otherStart = newJwtService();
 
-            assertFalse(otherStart.validateToken(token));
-            assertNull(otherStart.getUserFromToken(token));
-        }
-    }
-
-    @Nested
-    @DisplayName("generateCode2FA")
-    class GenerateCode2FA {
-
-        @Test
-        @DisplayName("BUG CONOCIDO S-4: 6 caracteres, pero solo 10 000 valores: siempre empieza por \"00\"")
-        void soloDiezMilValores() {
-            for (int i = 0; i < 2_000; i++) {
-                String code = jwtService.generateCode2FA();
-                assertEquals(6, code.length());
-                assertTrue(code.startsWith("00"), code);
-                assertTrue(Integer.parseInt(code) < 10_000, code);
-            }
+            assertFalse(otherStart.isValid(token));
+            assertTrue(otherStart.userFrom(token).isEmpty());
         }
     }
 }
