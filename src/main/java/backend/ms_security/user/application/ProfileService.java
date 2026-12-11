@@ -2,6 +2,7 @@ package backend.ms_security.user.application;
 
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.Profile;
+import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ProfileRepository;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +35,13 @@ public class ProfileService {
 
     public Profile create(Profile newProfile) {
         return this.theProfileRepository.save(newProfile);
+    }
+
+    /** Perfil vacío ligado al usuario (registro y primer login OAuth). */
+    public Profile createEmptyFor(User user) {
+        Profile profile = new Profile();
+        profile.setUser(user);
+        return this.theProfileRepository.save(profile);
     }
 
     public Profile update(String id, Profile newProfile) {

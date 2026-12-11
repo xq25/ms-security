@@ -34,6 +34,21 @@ class ProfileServiceTest {
     }
 
     @Test
+    @DisplayName("createEmptyFor guarda un perfil vacío ligado al usuario (registro y primer login OAuth)")
+    void createEmptyFor() {
+        User user = new User("u-1", "Ana", "ana@test.local", "hash");
+        when(profileRepository.save(any(Profile.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Profile created = profileService.createEmptyFor(user);
+
+        assertSame(user, created.getUser());
+        assertNull(created.getId());
+        assertNull(created.getPhone());
+        assertNull(created.getPhoto());
+        verify(profileRepository).save(created);
+    }
+
+    @Test
     @DisplayName("find devuelve todos los perfiles")
     void find() {
         when(profileRepository.findAll()).thenReturn(List.of(profile()));
