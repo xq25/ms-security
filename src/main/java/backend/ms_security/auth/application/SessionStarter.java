@@ -36,17 +36,32 @@ class SessionStarter {
         return this.secondFactorExpirationMs / 60_000;
     }
 
-    /** Sesión activa con un token nuevo (registro y OAuth). BUG CONOCIDO S-3: sin 2FA. */
+    /**
+     * Sesión activa con un token nuevo (registro y OAuth). Sin 2FA: riesgo aceptado para el registro (ADR-014); el
+     * login OAuth ya lo verificó el proveedor.
+     */
     Session startActive(User user) {
-        return this.startWithToken(user, this.tokenIssuer.issue(user));
+        return this.startWithSessionToken(new Session(null, null), user);
     }
 
     /** Sesión inactiva con un token nuevo, a la espera del código 2FA (login manual). El código vence (S-4). */
     Session startPendingSecondFactor(User user, String code2FA) {
-        String token = this.tokenIssuer.issue(user);
-        Session pending = new Session(token, this.expirationOf(token), code2FA);
+        Session pending = new Session(null, null, code2FA);
         pending.setCode2FAExpiration(new Date(System.currentTimeMillis() + this.secondFactorExpirationMs));
-        return this.save(pending, user);
+        return this.startWithSessionToken(pending, user);
+    }
+
+    /**
+     * Guarda la sesión para obtener su id y después emite el token con ese id (sid), así el token se puede revocar
+     * cerrando la sesión (ADR-014, S-3). Son dos escrituras.
+     */
+    private Session startWithSessionToken(Session session, User user) {
+        session.setUser(user);
+        Session saved = this.sessionRepository.save(session);
+        String token = this.tokenIssuer.issue(user, saved.getId());
+        saved.setToken(token);
+        saved.setExpiration(this.expirationOf(token));
+        return this.save(saved, user);
     }
 
     /** Sesión activa con un token ya emitido (enlace de recuperar contraseña). BUG CONOCIDO S-5. */

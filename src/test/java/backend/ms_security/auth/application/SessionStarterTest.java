@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -55,16 +56,25 @@ class SessionStarterTest {
         return reloaded;
     }
 
+    /** La sesión en su último guardado (startActive y startPendingSecondFactor guardan dos veces la misma). */
     private Session savedSession() {
         ArgumentCaptor<Session> captor = ArgumentCaptor.forClass(Session.class);
-        verify(sessionRepository).save(captor.capture());
+        verify(sessionRepository, atLeastOnce()).save(captor.capture());
         return captor.getValue();
     }
 
+    /** S-3: primero se guarda (para tener el id) y después se emite el token con ese id. */
+    private void assertTokenIssuedAfterSave() {
+        InOrder order = inOrder(sessionRepository, tokenIssuer);
+        order.verify(sessionRepository).save(any(Session.class));
+        order.verify(tokenIssuer).issue(user, "s-1");
+        order.verify(sessionRepository).save(any(Session.class));
+    }
+
     @Test
-    @DisplayName("BUG CONOCIDO S-3: startActive (registro y OAuth) guarda una sesión activa, sin 2FA, ligada al usuario")
+    @DisplayName("startActive (registro y OAuth) guarda una sesión activa ligada al usuario; el token lleva su id (S-3)")
     void activa() {
-        when(tokenIssuer.issue(user)).thenReturn(TOKEN);
+        when(tokenIssuer.issue(user, "s-1")).thenReturn(TOKEN);
         when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
         Session reloaded = stubSaveAndReload();
 
@@ -77,12 +87,13 @@ class SessionStarterTest {
         assertEquals(EXPIRY, saved.getExpiration());
         assertEquals("NOT-FOUND", saved.getCode2FA());
         assertSame(user, saved.getUser());
+        assertTokenIssuedAfterSave();
     }
 
     @Test
     @DisplayName("startPendingSecondFactor (login) guarda una sesión inactiva con el código 2FA, que vence a los 5 minutos (S-4)")
     void pendiente2FA() {
-        when(tokenIssuer.issue(user)).thenReturn(TOKEN);
+        when(tokenIssuer.issue(user, "s-1")).thenReturn(TOKEN);
         when(tokenVerifier.expirationOf(TOKEN)).thenReturn(Optional.of(EXPIRY));
         stubSaveAndReload();
         long before = System.currentTimeMillis();
@@ -97,6 +108,8 @@ class SessionStarterTest {
         long delta = saved.getCode2FAExpiration().getTime() - before;
         assertTrue(delta >= 300_000 && delta <= 301_000, "delta=" + delta);
         assertEquals(5, starter.secondFactorMinutes());
+        assertEquals(TOKEN, saved.getToken());
+        assertTokenIssuedAfterSave();
     }
 
     @Test

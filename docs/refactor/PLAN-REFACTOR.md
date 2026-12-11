@@ -23,7 +23,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Corregido en ms-security: pertenencia (P-1, P-3, P-6, `fix/fase-4-pertenencia`) y contraseña (P-2, P-4, `fix/fase-4-contrasena`). Falta el front (F-3 de INTEGRACION-PENDIENTE, P-5) y P-7 (fase 7) |
 | 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda como mejora futura (sección 10) |
 | 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | S-4 corregido (`fix/s4-segundo-factor`); el límite por IP (S-12) queda para la fase 7 |
-| 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Pendiente (confirmado con prueba) |
+| 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Corregido (`fix/s3-token-con-sesion`) |
 | 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Corregido (`fix/s2-clave-jwt`) |
 | 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Corregido (`fix/s6-pbkdf2`) |
 | 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Corregido (`fix/s7-oauth-sin-contrasena`) |

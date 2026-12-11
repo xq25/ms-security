@@ -14,6 +14,9 @@ public interface TokenVerifier {
     /** Usuario del token (id, nombre y correo); vacío si el token es inválido o expiró. */
     Optional<User> userFrom(String token);
 
+    /** Id de la sesión del token (sid); vacío si el token es inválido, expiró o no lleva sesión (ADR-014, S-3). */
+    Optional<String> sessionIdFrom(String token);
+
     /** Expiración del token; vacía si el token es inválido o expiró. */
     Optional<Date> expirationOf(String token);
 }

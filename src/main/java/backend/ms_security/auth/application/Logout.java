@@ -2,7 +2,7 @@ package backend.ms_security.auth.application;
 
 import org.springframework.stereotype.Service;
 
-/** Cierra la sesión (la marca inactiva). BUG CONOCIDO S-3: el JWT sigue siendo válido. */
+/** Cierra la sesión (la marca inactiva): su token deja de servir aunque no haya vencido (ADR-014, S-3). */
 @Service
 public class Logout {
 
