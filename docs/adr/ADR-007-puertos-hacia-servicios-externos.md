@@ -49,7 +49,7 @@ Los servicios usan directamente JJWT (`JwtService`), Firebase Admin (`FirebaseAu
 ### 3. `CurrentActor`
 - El `SecurityInterceptor` resuelve el usuario del token una sola vez y lo deja en la petición.
 - Los servicios obtienen `userId` y roles desde el puerto `CurrentActor`, no leyendo la cabecera.
-- **Momento** (decisión del 2026-12-11): `CurrentActor` se crea en la **fase 4**, junto a `OwnershipPolicy`, su primer consumidor ([ADR-008](ADR-008-pertenencia-de-usuarios-y-perfiles.md)). Ningún servicio lo necesita antes.
+- **Momento** (decisión del 2026-12-11): `CurrentActor` se crea en la **fase 4**, junto a `OwnershipPolicy`, su primer consumidor ([ADR-008](ADR-008-pertenencia-de-usuarios-y-perfiles.md)). Ningún servicio lo necesita antes. Aplicado en `fix/fase-4-pertenencia`: el puerto y su tipo `Actor` están en `access/application/port/out`, y el adaptador `platform/security/RequestCurrentActor` lee el atributo que deja el interceptor.
 - **Fase 3** (`refactor/fase-3-autorizacion`): `ValidatorsService` pasa a `access/application/AuthorizationService.evaluate(token, url, método)`, sin `HttpServletRequest`. La cabecera `Authorization` se lee una sola vez, en `shared/api/BearerToken` (no en `platform`, para que `access/api` no dependa de `platform`). `permissions-validation` y `authorize` pasan a `access/api/AuthorizeController` con las mismas rutas y respuestas. Como son rutas públicas (el interceptor no corre en ellas), leen el token con `BearerToken` y no a través de `CurrentActor`.
 
 ## Alternativas consideradas

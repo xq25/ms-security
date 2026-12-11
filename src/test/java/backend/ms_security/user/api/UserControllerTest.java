@@ -1,5 +1,6 @@
 package backend.ms_security.user.api;
 
+import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
@@ -50,7 +51,8 @@ class UserControllerTest {
         clinicalRelationChecker = mock(ClinicalRelationChecker.class);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         UserService service = new UserService(userRepository, profileRepository, sessionRepository,
-                mock(UserRoleRepository.class), new Sha256PasswordHasher(), clinicalRelationChecker);
+                mock(UserRoleRepository.class), new Sha256PasswordHasher(), clinicalRelationChecker,
+                TestCurrentActor.admin().policy());
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }

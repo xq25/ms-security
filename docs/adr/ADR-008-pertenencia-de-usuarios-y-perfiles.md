@@ -28,6 +28,14 @@ El `SecurityInterceptor` valida solo rol + método + ruta. Ningún servicio comp
 3. **Recurso ajeno = no encontrado (D-6).** Se responde **`404`** con el mismo mensaje que un id inexistente (`"Usuario no encontrado"`, `"Perfil no encontrado"`). Así no se pueden recorrer ids para saber qué existe.
 4. Las dos capas se aplican siempre (Defense in Depth, [ADR-011](ADR-011-defense-in-depth.md)): un permiso de ruta mal asignado no basta para tocar datos ajenos, y un error en la pertenencia no abre rutas que el rol no tiene.
 
+## Implementación (`fix/fase-4-pertenencia`, 2026-12-11)
+- **Quién pide:** el `SecurityInterceptor` deja en la petición un `Actor` (id y nombres de rol) cuando concede el permiso; los servicios lo leen con el puerto `CurrentActor` ([ADR-007](ADR-007-puertos-hacia-servicios-externos.md), punto 3). Sin `Actor` (fuera de una petición protegida) no pasa nadie.
+- **Administradores:** los nombres se comparan sin mayúsculas y con los espacios convertidos en guiones, así que pasan `admin`, `Security Admin` (nombre actual en Atlas) y `security-admin` (nombre tras el script de la fase 6).
+- **Mensajes del 404:** `"Usuario no encontrado"`, `"Perfil no encontrado"`, `"Perfil no encontrado para ese usuario"` (los mismos de un id inexistente) y `"Foto no encontrada"`. Los listados (`GET /api/users`, `GET /api/profiles`) responden 404 a un no administrador.
+- **`GET /api/users/email/{email}`** sigue la misma regla que `GET /api/users/{id}`: dueño o administrador.
+- **Fotos:** "la foto propia" es la que está en el perfil del usuario que pide. Un perfil sin usuario (DBRef roto) solo lo ve un administrador.
+- **Pendiente (P-7):** `PUT /api/profiles/{id}` acepta cualquier URL en `photo`, así que alguien puede apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién sube cada foto; se deja para la fase 7.
+
 ## Alternativas consideradas
 - **`403` para recursos ajenos.** Se descarta: confirma que el recurso existe.
 - **Comprobar en el controlador.** Se descarta: la regla se repetiría y quedaría fuera de las pruebas de los servicios.
