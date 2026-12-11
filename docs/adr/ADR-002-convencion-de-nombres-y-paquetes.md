@@ -45,7 +45,7 @@ El detalle de cada renombre se ajusta en la rama que lo implementa; la regla es 
 
 ## Alternativas consideradas
 - **Renombrar el paquete raíz a `backend.mssecurity`** (como ms-clasificator). Se descarta: toca todos los archivos sin beneficio y el actual ya cumple la convención.
-- **Corregir la ruta `getway` a `gateway`.** Se descarta por ahora: rompe a ms-clasificator. Si se decide, se hace con ADR en ambos repositorios y conviviendo las dos rutas.
+- **Corregir la ruta `getway` a `gateway`.** Se descarta en este refactor: rompe a ms-clasificator. Queda como mejora futura (decisión del 2026-12-11, [plan, sección 10](../refactor/PLAN-REFACTOR.md)): ADR en ambos repositorios y conviviendo las dos rutas.
 
 ## Consecuencias
 - Los movimientos se hacen con `git mv` para conservar el historial.

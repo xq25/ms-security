@@ -2,8 +2,9 @@ package backend.ms_security.integration.api;
 
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.integration.application.SecurityGetwayService;
-import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.integration.application.InternalService;
+import backend.ms_security.shared.api.GlobalExceptionHandler;
+import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,20 +28,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Contrato de las rutas getway/security/api/** que usa ms-clasificator (plan, 7.1; ADR-005, punto 3).
  * Deben pasar sin cambios en todas las fases del refactor, salvo las marcadas BUG CONOCIDO.
  */
-class SecurityGetwayControllerContractTest {
+class InternalControllerContractTest {
 
     private static final String BASE = "/getway/security/api/";
     private static final String SECRET = "secreto-de-prueba";
     private static final String USER_ID = "665f1c2a9b1e8a3d4c5b6a71";
     private static final String PASSWORD_HASH = "hash-de-la-clave";
 
-    private SecurityGetwayService gatewayService;
+    private InternalService gatewayService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        gatewayService = mock(SecurityGetwayService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new SecurityGetwayController(gatewayService, SECRET)).build();
+        gatewayService = mock(InternalService.class);
+        mockMvc = mockMvcWithSecret(SECRET);
+    }
+
+    /** Como en la aplicación: el GlobalExceptionHandler traduce los errores de dominio. */
+    private MockMvc mockMvcWithSecret(String secret) {
+        return MockMvcBuilders.standaloneSetup(new InternalController(gatewayService, secret))
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     @Nested
@@ -101,7 +108,7 @@ class SecurityGetwayControllerContractTest {
         @DisplayName("asigna el rol y responde 200 con el UserRole")
         void asigna() throws Exception {
             when(gatewayService.assignDefaultRole(USER_ID, "doctor"))
-                    .thenReturn(ApiResponse.success(userRole(), "Rol asignado al usuario correctamente"));
+                    .thenReturn(userRole());
 
             mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
                     .andExpect(status().isOk())
@@ -113,9 +120,9 @@ class SecurityGetwayControllerContractTest {
         @DisplayName("S-8: no registra la respuesta (incluiría el hash de la contraseña)")
         void noRegistraElHash() throws Exception {
             when(gatewayService.assignDefaultRole(USER_ID, "doctor"))
-                    .thenReturn(ApiResponse.success(userRole(), "Rol asignado al usuario correctamente"));
+                    .thenReturn(userRole());
 
-            try (LogCapture logs = LogCapture.of(SecurityGetwayController.class)) {
+            try (LogCapture logs = LogCapture.of(InternalController.class)) {
                 mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
                         .andExpect(status().isOk());
 
@@ -128,7 +135,7 @@ class SecurityGetwayControllerContractTest {
         @DisplayName("si el servicio falla responde 400 con el mensaje del servicio")
         void falla() throws Exception {
             when(gatewayService.assignDefaultRole(USER_ID, "admin"))
-                    .thenReturn(ApiResponse.error("Rol no permitido"));
+                    .thenThrow(new InvalidRequestException("Rol no permitido"));
 
             mockMvc.perform(post(BASE + USER_ID + "/assign-role/admin").header("secretKey", SECRET))
                     .andExpect(status().isBadRequest())
@@ -168,7 +175,7 @@ class SecurityGetwayControllerContractTest {
         @Test
         @DisplayName("si la secretKey no está configurada, toda petición responde 401")
         void sinSecretConfigurada() throws Exception {
-            mockMvc = MockMvcBuilders.standaloneSetup(new SecurityGetwayController(gatewayService, null)).build();
+            mockMvc = mockMvcWithSecret(null);
 
             mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
                     .andExpect(status().isUnauthorized());

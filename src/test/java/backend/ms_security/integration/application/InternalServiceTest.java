@@ -1,0 +1,127 @@
+package backend.ms_security.integration.application;
+
+import backend.ms_security.access.application.UserRoleService;
+import backend.ms_security.access.domain.Role;
+import backend.ms_security.access.domain.UserRole;
+import backend.ms_security.shared.domain.exception.NotFoundException;
+import backend.ms_security.user.application.port.out.UserRepository;
+import backend.ms_security.user.domain.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+
+import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+/**
+ * Caracterización de InternalService (ADR-005): lo que hay detrás de las rutas que usa ms-clasificator.
+ * Antes: SecurityGetwayServiceTest.
+ */
+@ExtendWith(MockitoExtension.class)
+class InternalServiceTest {
+
+    private static final String PATIENT_ROLE_ID = "6a0b6a301041bc61dc39cbf5";
+    private static final String DOCTOR_ROLE_ID = "6a0b69f11041bc61dc39cbf4";
+
+    @Mock private UserRepository userRepository;
+    @Mock private UserRoleService userRoleService;
+    private InternalService internalService;
+
+    private final User user = new User("u-1", "Ana", "ana@test.local", "hash");
+
+    @BeforeEach
+    void setUp() {
+        internalService = new InternalService(PATIENT_ROLE_ID, DOCTOR_ROLE_ID, userRepository, userRoleService);
+    }
+
+    @Nested
+    @DisplayName("assignDefaultRole")
+    class AssignDefaultRole {
+
+        @Test
+        @DisplayName("\"doctor\" y \"patient\" se resuelven al ObjectId de la configuración (sin distinguir mayúsculas)")
+        void resuelveClaves() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            UserRole assigned = new UserRole(user, new Role(DOCTOR_ROLE_ID, "Doctor", ""));
+            when(userRoleService.addUserRole("u-1", DOCTOR_ROLE_ID)).thenReturn(assigned);
+            when(userRoleService.addUserRole("u-1", PATIENT_ROLE_ID)).thenReturn(assigned);
+
+            assertSame(assigned, internalService.assignDefaultRole("u-1", "DOCTOR"));
+            assertSame(assigned, internalService.assignDefaultRole("u-1", "patient"));
+        }
+
+        @Test
+        @DisplayName("cualquier otra clave (por ejemplo admin): 400 \"Rol no permitido\"")
+        void claveNoPermitida() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+
+            assertInvalidRequest("Rol no permitido", () -> internalService.assignDefaultRole("u-1", "admin"));
+            verifyNoInteractions(userRoleService);
+        }
+
+        @Test
+        @DisplayName("usuario inexistente: 400 \"Usuario no encontrado\"")
+        void usuarioInexistente() {
+            when(userRepository.findById("x")).thenReturn(Optional.empty());
+
+            assertInvalidRequest("Usuario no encontrado", () -> internalService.assignDefaultRole("x", "doctor"));
+            verifyNoInteractions(userRoleService);
+        }
+
+        @Test
+        @DisplayName("si el rol ya estaba asignado: 400 con el mensaje de UserRoleService (no el 404 de B-4)")
+        void yaAsignado() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(userRoleService.addUserRole(anyString(), anyString()))
+                    .thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
+
+            assertInvalidRequest("El usuario ya tiene asignado este rol",
+                    () -> internalService.assignDefaultRole("u-1", "doctor"));
+        }
+    }
+
+    @Nested
+    @DisplayName("consultas de usuario")
+    class Consultas {
+
+        @Test
+        @DisplayName("nombre y correo por id, o null si no existe")
+        void nombreYCorreo() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(userRepository.findById("x")).thenReturn(Optional.empty());
+
+            assertEquals("Ana", internalService.getUserNameById("u-1"));
+            assertEquals("ana@test.local", internalService.getUserEmailById("u-1"));
+            assertNull(internalService.getUserNameById("x"));
+            assertNull(internalService.getUserEmailById("x"));
+        }
+
+        @Test
+        @DisplayName("existencia por id y por correo")
+        void existencia() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(user));
+            when(userRepository.findByEmail("otro@test.local")).thenReturn(Optional.empty());
+
+            assertTrue(internalService.existUserById("u-1"));
+            assertTrue(internalService.existUserByEmail("ana@test.local"));
+            assertFalse(internalService.existUserByEmail("otro@test.local"));
+        }
+
+        @Test
+        @DisplayName("búsqueda por correo")
+        void porCorreo() {
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(user));
+
+            assertSame(user, internalService.findUserByEmail("ana@test.local").orElseThrow());
+        }
+    }
+}

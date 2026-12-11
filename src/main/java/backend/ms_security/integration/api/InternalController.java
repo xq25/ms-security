@@ -3,7 +3,7 @@ package backend.ms_security.integration.api;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.integration.application.SecurityGetwayService;
+import backend.ms_security.integration.application.InternalService;
 import backend.ms_security.shared.api.ApiResponse;
 import backend.ms_security.user.domain.User;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,19 +14,24 @@ import org.springframework.web.bind.annotation.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+/**
+ * Rutas para otros microservicios, protegidas con la cabecera secretKey (ADR-015). Antes: SecurityGetwayController.
+ * La ruta conserva el error ortográfico "getway": ms-clasificator la usa (plan 7.1); corregirla es una mejora futura
+ * (plan, sección 10). Los errores de dominio responden 400 en el GlobalExceptionHandler (InvalidRequestException).
+ */
 @RestController
 @RequestMapping("getway/security/api")
-public class SecurityGetwayController {
+public class InternalController {
 
-    private static final Logger log = LoggerFactory.getLogger(SecurityGetwayController.class);
+    private static final Logger log = LoggerFactory.getLogger(InternalController.class);
 
-    private final SecurityGetwayService theSecurityGetwayService;
+    private final InternalService internalService;
 
     private final String SECRET_KEY_ACCESS;
 
-    public SecurityGetwayController(SecurityGetwayService theSecurityGetwayService,
+    public InternalController(InternalService internalService,
             @Value("${ms.secret.key}") String SECRET_KEY_ACCESS) {
-        this.theSecurityGetwayService = theSecurityGetwayService;
+        this.internalService = internalService;
         this.SECRET_KEY_ACCESS = SECRET_KEY_ACCESS;
     }
 
@@ -48,11 +53,9 @@ public class SecurityGetwayController {
                     .body(ApiResponse.error("Invalid secret key"));
         }
 
-        ApiResponse<User> response = this.theSecurityGetwayService.findUserByEmail(email);
-
-        return response.isSuccess()
-                ? ResponseEntity.ok(response)
-                : ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        return this.internalService.findUserByEmail(email)
+                .map(user -> ResponseEntity.ok(ApiResponse.success(user, "Usuario encontrado")))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error("Usuario no encontrado")));
     }
 
     // USER EXIST BY EMAIL
@@ -64,7 +67,7 @@ public class SecurityGetwayController {
                     .body(ApiResponse.error("Invalid secret key"));
         }
 
-        boolean exists = this.theSecurityGetwayService.existUserByEmail(email);
+        boolean exists = this.internalService.existUserByEmail(email);
 
         return ResponseEntity.ok(
                 ApiResponse.success(exists, "Validación completada")
@@ -80,7 +83,7 @@ public class SecurityGetwayController {
                     .body(ApiResponse.error("Invalid secret key"));
         }
 
-        boolean exists = this.theSecurityGetwayService.existUserById(user_id);
+        boolean exists = this.internalService.existUserById(user_id);
 
         return ResponseEntity.ok(
                 ApiResponse.success(exists, "Validación completada")
@@ -97,15 +100,11 @@ public class SecurityGetwayController {
                     .body(ApiResponse.error("Invalid secret key"));
         }
 
-        ApiResponse<UserRole> response = this.theSecurityGetwayService.assignDefaultRole(userId, defaultRoleKey);
+        UserRole assigned = this.internalService.assignDefaultRole(userId, defaultRoleKey);
 
-        // S-8: no se registra la respuesta; su toString incluye el hash de la contraseña (ADR-015).
-        log.debug("Asignación del rol por defecto '{}': éxito={}", defaultRoleKey, response.isSuccess());
-        if(response.isSuccess()){
-            return ResponseEntity.ok(response);
-        } else {
-            return ResponseEntity.badRequest().body(response);
-        }
+        // S-8: no se registra el UserRole; su toString incluye el hash de la contraseña (ADR-015).
+        log.debug("Rol por defecto '{}' asignado", defaultRoleKey);
+        return ResponseEntity.ok(ApiResponse.success(assigned, "Rol asignado al usuario correctamente"));
     }
 
     @GetMapping("get-name/{userId}")
@@ -115,7 +114,7 @@ public class SecurityGetwayController {
                     .body(null);
         }
 
-        String response = this.theSecurityGetwayService.getUserNameById(userId);
+        String response = this.internalService.getUserNameById(userId);
 
         return response != null
                 ? ResponseEntity.ok(response)
@@ -129,7 +128,7 @@ public class SecurityGetwayController {
                     .body(null);
         }
 
-        String response = this.theSecurityGetwayService.getUserEmailById(userId);
+        String response = this.internalService.getUserEmailById(userId);
 
         return response != null
                 ? ResponseEntity.ok(response)

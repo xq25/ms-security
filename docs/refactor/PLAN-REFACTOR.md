@@ -154,7 +154,7 @@ src/main/java/backend/ms_security/
 ### Reglas de código
 
 - **DTOs en la API.** `UserResponseDTO` no tiene campo `password`. `ProfileResponseDTO` lleva `userId` (y como mucho `name`/`email`), no el `User` completo. Mappers manuales, uno por entidad.
-- **Errores por excepción, no por `ApiResponse.error` + `contains(...)` en el controlador.** Excepciones de dominio (`NotFoundException`, `ForbiddenActionException`, `ConflictException`, `ExternalServiceException`) traducidas por un `GlobalExceptionHandler`, con `ApiResponse` también en los errores y en el `SecurityInterceptor`.
+- **Errores por excepción, no por `ApiResponse.error` + `contains(...)` en el controlador.** Excepciones de dominio (`NotFoundException`, `ForbiddenActionException`, `ConflictException`, `InvalidRequestException` → 400, `ExternalServiceException`) traducidas por un `GlobalExceptionHandler`, con `ApiResponse` también en los errores y en el `SecurityInterceptor`.
 - **Inyección por constructor**, sin `@Autowired` en campos (facilita pruebas sin Spring).
 - **Sin `System.out`.** Logger con niveles; nunca registrar tokens, códigos 2FA, contraseñas ni la cabecera `Authorization` (hoy `ValidatorsService` imprime el header y el token completos).
 
@@ -409,7 +409,7 @@ Si el equipo decide cambiar algo de las condiciones 1–3 (por ejemplo, renombra
 
 #### Cómo se garantiza
 
-- **Pruebas de contrato en ms-security** (fase 1) para `authorize` (ya existe `SecurityControllerAuthorizeTest`) y para las 4 rutas de `getway` usadas: rutas, `secretKey` inválida → `401`, forma del `ApiResponse`. Deben pasar sin cambios en cada fase.
+- **Pruebas de contrato en ms-security** (fase 1) para `authorize` (`AuthorizeControllerTest`) y para las 4 rutas de `getway` usadas (`InternalControllerContractTest`): rutas, `secretKey` inválida → `401`, forma del `ApiResponse`. Deben pasar sin cambios en cada fase.
 - **Prueba de nombre de rol:** el script de inicialización crea `admin` con ese nombre exacto.
 - **Prueba integrada antes de cada despliegue:** con ms-clasificator sin cambios, recorrer login → cola del doctor → visor del paciente → alta de doctor.
 
@@ -464,3 +464,4 @@ Fuera del alcance de este refactor. Se retoman con su propio ADR o actualizando 
 | Mejora | Origen | Por qué se aplaza | Opciones si se retoma |
 |---|---|---|---|
 | Auditoría de eventos de seguridad: inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos (quién, cuándo, sobre quién, resultado) | S-8, [ADR-015](../adr/ADR-015-endurecimiento.md) | Decisión del 2026-12-09: el registro sin secretos cubre la necesidad actual y no se quiere un sistema de trazabilidad en este proyecto | Un puerto `AuditTrail` con uno de estos adaptadores: logger `AUDIT` a un archivo `audit.log` con rotación y volumen en el `docker-compose.yml`, o colección `auditLog` en Mongo con índice TTL y acceso restringido |
+| Corregir la ruta `getway/security/api/**` a `gateway/security/api/**` (error ortográfico) | [ADR-002](../adr/ADR-002-convencion-de-nombres-y-paquetes.md); sección 7.1, condición 3 | Decisión del 2026-12-11: ms-clasificator llama a esa ruta, así que cambiarla rompe la integración si no se coordina. En la fase 3 solo se corrigen los nombres de clase (`InternalController`, `InternalService`) | ADR en ambos repositorios. ms-security publica las dos rutas a la vez durante una transición; ms-clasificator pasa a `gateway`; se actualiza nginx (que no debe publicar ninguna de las dos hacia afuera, S-10) y, cuando nadie llame a `getway`, se elimina. Las pruebas de contrato cubren las dos rutas mientras convivan |
