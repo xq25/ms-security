@@ -6,7 +6,7 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
+import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.domain.Profile;
@@ -36,7 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Caracterización de UserService (ADR-005). Usa el Sha256PasswordHasher real.
+ * Caracterización de UserService (ADR-005). Usa el Pbkdf2PasswordHasher real, con pocas iteraciones.
  */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -47,7 +47,7 @@ class UserServiceTest {
     @Mock private ProfileRepository profileRepository;
     @Mock private SessionRepository sessionRepository;
     @Mock private UserRoleRepository userRoleRepository;
-    @Spy  private Sha256PasswordHasher passwordHasher = new Sha256PasswordHasher();
+    @Spy  private Pbkdf2PasswordHasher passwordHasher = new Pbkdf2PasswordHasher(1_000);
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
     // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
     private final TestCurrentActor actor = TestCurrentActor.admin();
@@ -120,13 +120,15 @@ class UserServiceTest {
     class Create {
 
         @Test
-        @DisplayName("BUG CONOCIDO S-6: guarda la contraseña como SHA-256 sin sal")
-        void hasheaConSha256() {
+        @DisplayName("S-6 corregido: guarda la contraseña con PBKDF2 (ADR-012), no SHA-256")
+        void hasheaConPbkdf2() {
             when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
             User result = userService.create(new User(null, "Ana", "ana@test.local", "123456"));
 
-            assertEquals("8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92", result.getPassword());
+            assertTrue(result.getPassword().startsWith("pbkdf2-sha256$"));
+            assertNotEquals("8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92", result.getPassword());
+            assertTrue(passwordHasher.matches("123456", result.getPassword()));
         }
     }
 
@@ -381,7 +383,7 @@ class UserServiceTest {
 
             userService.changePassword(USER_ID, "Nueva123");
 
-            assertEquals(passwordHasher.hash("Nueva123"), stored.getPassword());
+            verify(passwordHasher).hash("Nueva123");
             assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
             verify(userRepository).save(stored);
         }
@@ -394,7 +396,7 @@ class UserServiceTest {
 
             userService.changePassword(USER_ID, "Nueva123");
 
-            assertEquals(passwordHasher.hash("Nueva123"), stored.getPassword());
+            assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
         }
 
         @Test

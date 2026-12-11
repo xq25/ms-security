@@ -3,7 +3,7 @@ package backend.ms_security.user.api;
 import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.auth.infrastructure.crypto.Sha256PasswordHasher;
+import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -34,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * ms-clasificator simulados. Fija código, success y message de cada ruta.
  */
 class UserControllerTest {
+
+    private static final Pbkdf2PasswordHasher HASHER = new Pbkdf2PasswordHasher(1_000);
 
     private static final String BODY = "{\"name\":\"Ana\",\"email\":\"ana@test.local\",\"password\":\"Clave123\"}";
 
@@ -52,7 +54,7 @@ class UserControllerTest {
         clinicalRelationChecker = mock(ClinicalRelationChecker.class);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         UserService service = new UserService(userRepository, profileRepository, sessionRepository,
-                mock(UserRoleRepository.class), new Sha256PasswordHasher(), clinicalRelationChecker,
+                mock(UserRoleRepository.class), HASHER, clinicalRelationChecker,
                 TestCurrentActor.admin().policy());
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
@@ -105,7 +107,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.message").value("Usuario creado correctamente"))
                 .andExpect(jsonPath("$.data.email").exists())
                 .andExpect(jsonPath("$.data.password").doesNotExist());
-        verify(userRepository).save(argThat(u -> new Sha256PasswordHasher().hash("Clave123").equals(u.getPassword())));
+        verify(userRepository).save(argThat(u -> HASHER.matches("Clave123", u.getPassword())));
     }
 
     @Test
@@ -119,7 +121,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Contraseña actualizada correctamente"))
                 .andExpect(jsonPath("$.data").doesNotExist());
-        assertEquals(new Sha256PasswordHasher().hash("Nueva123"), stored.getPassword());
+        assertTrue(HASHER.matches("Nueva123", stored.getPassword()));
 
         mockMvc.perform(put("/api/users/u-1/password").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
