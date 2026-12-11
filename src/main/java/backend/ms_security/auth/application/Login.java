@@ -26,6 +26,8 @@ public class Login {
     private final SecondFactorCodeGenerator codeGenerator;
     private final SessionStarter sessionStarter;
     private final NotificationSender notificationSender;
+    /** Hash que se compara cuando el correo no existe (ver login). */
+    private final String dummyHash;
 
     public Login(CaptchaVerifier captchaVerifier,
             UserRepository userRepository,
@@ -39,6 +41,23 @@ public class Login {
         this.codeGenerator = codeGenerator;
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
+        this.dummyHash = passwordHasher.hash("contrasena-de-relleno-para-igualar-tiempos");
+    }
+
+    /**
+     * Migración en el login (ADR-012, punto 3): con la contraseña en claro ya verificada, guarda el hash nuevo si el
+     * guardado es SHA-256 o tiene menos iteraciones. Si no se puede guardar, el login sigue: se reintenta la próxima vez.
+     */
+    private void rehashIfNeeded(User user, String password) {
+        if (!this.passwordHasher.needsRehash(user.getPassword())) {
+            return;
+        }
+        try {
+            user.setPassword(this.passwordHasher.hash(password));
+            this.userRepository.save(user);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo actualizar el hash de la contraseña del usuario {}", user.getId(), e);
+        }
     }
 
     /**
@@ -54,9 +73,15 @@ public class Login {
         }
 
         User user = this.userRepository.findByEmail(email).orElse(null);
-        if (user == null || !this.passwordHasher.matches(password, user.getPassword())) {
+        if (user == null) {
+            // Mismo costo que una contraseña incorrecta: el tiempo de respuesta no revela si el correo existe.
+            this.passwordHasher.matches(password, this.dummyHash);
             return Optional.empty();
         }
+        if (!this.passwordHasher.matches(password, user.getPassword())) {
+            return Optional.empty();
+        }
+        rehashIfNeeded(user, password);
 
         String code2FA = this.codeGenerator.generate();
         Session pending = this.sessionStarter.startPendingSecondFactor(user, code2FA);
