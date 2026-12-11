@@ -59,6 +59,13 @@ Seis ramas, en este orden:
 
 **S-2 (`fix/s2-clave-jwt`):** `JjwtTokenAdapter` firma con `Keys.hmacShaKeyFor(jwt.secret)`. Si `jwt.secret` falta o tiene menos de 64 bytes en UTF-8, el constructor lanza `IllegalStateException` y Spring no arranca; el mensaje nombra la variable `JWT_SECRET`. En Docker se configura con esa variable (I-4 de [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md)).
 
+**S-7 (`fix/s7-oauth-sin-contrasena`):**
+- `LoginOAuth` crea los usuarios nuevos con `UserService.createWithoutPassword`, que guarda `password: null`.
+- `Login` rechaza, con la misma respuesta y el mismo costo que una contraseña incorrecta:
+  - un usuario sin contraseña;
+  - la contraseña `"OAUTH_USER"`, para cualquier cuenta. Así se cubren las cuentas OAuth viejas sin script, tanto con hash SHA-256 como PBKDF2. Una cuenta manual cuya contraseña real fuera esa cadena tampoco entra; usa "olvidé mi contraseña".
+- El reset sí le pone contraseña a un usuario OAuth, que desde entonces también puede usar el login manual.
+
 ## Alternativas consideradas
 - **Tokens sin estado (sin consultar la sesión).** Más rápido, pero no permite revocar; se descarta para un servicio de identidad.
 - **Mantener el reset como sesión completa.** Se descarta: un enlace de correo daría acceso a todo.
