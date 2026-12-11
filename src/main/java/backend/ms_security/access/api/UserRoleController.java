@@ -1,5 +1,6 @@
 package backend.ms_security.access.api;
 
+import backend.ms_security.access.api.dto.UserRoleResponse;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.api.ApiResponse;
@@ -22,23 +23,27 @@ public class UserRoleController {
     }
 
     @GetMapping("user/{user_id}")
-    public ResponseEntity<ApiResponse<List<UserRole>>> getRolesByUser(@PathVariable String user_id) {
-        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.getRolesByUser(user_id), "Roles del usuario obtenidos correctamente"));
+    public ResponseEntity<ApiResponse<List<UserRoleResponse>>> getRolesByUser(@PathVariable String user_id) {
+        return ResponseEntity.ok(ApiResponse.success(toResponses(this.theUserRoleService.getRolesByUser(user_id)), "Roles del usuario obtenidos correctamente"));
     }
 
     @GetMapping("role/{role_id}")
-    public ResponseEntity<ApiResponse<List<UserRole>>> getUsersByRole(@PathVariable String role_id) {
-        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.getUsersByRole(role_id), "Usuarios del rol obtenidos correctamente"));
+    public ResponseEntity<ApiResponse<List<UserRoleResponse>>> getUsersByRole(@PathVariable String role_id) {
+        return ResponseEntity.ok(ApiResponse.success(toResponses(this.theUserRoleService.getUsersByRole(role_id)), "Usuarios del rol obtenidos correctamente"));
     }
 
     @PostMapping("user/{userId}/role/{roleId}")
-    public ResponseEntity<ApiResponse<UserRole>> addUserRole(@PathVariable String userId, @PathVariable String roleId) {
-        return ResponseEntity.ok(ApiResponse.success(this.theUserRoleService.addUserRole(userId, roleId), "Rol asignado al usuario correctamente"));
+    public ResponseEntity<ApiResponse<UserRoleResponse>> addUserRole(@PathVariable String userId, @PathVariable String roleId) {
+        return ResponseEntity.ok(ApiResponse.success(UserRoleResponse.from(this.theUserRoleService.addUserRole(userId, roleId)), "Rol asignado al usuario correctamente"));
     }
 
     @DeleteMapping("{userRoleId}")
     public ResponseEntity<ApiResponse<Void>> removeUserRole(@PathVariable String userRoleId) {
         this.theUserRoleService.removeUserRole(userRoleId);
         return ResponseEntity.ok(ApiResponse.success("Rol removido del usuario correctamente"));
+    }
+
+    private static List<UserRoleResponse> toResponses(List<UserRole> userRoles) {
+        return userRoles.stream().map(UserRoleResponse::from).toList();
     }
 }

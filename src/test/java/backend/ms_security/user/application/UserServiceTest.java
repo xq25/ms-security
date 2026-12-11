@@ -29,6 +29,7 @@ import java.util.Optional;
 
 import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static backend.ms_security.support.DomainAssertions.assertConflict;
+import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
 import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,7 +77,7 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO P-2: findById devuelve el usuario con su hash de contraseña")
+        @DisplayName("findById devuelve la entidad con su hash; la API responde UserResponse, sin él (ADR-009)")
         void findByIdDevuelveCualquierUsuario() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
@@ -146,25 +147,27 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO P-4: si recibe el hash actual (como hace el perfil del front) guarda el hash del hash")
-        void reenviarElHashCambiaLaContrasena() {
+        @DisplayName("P-4 corregido: si recibe el hash actual (como hace el perfil del front) la contraseña no cambia")
+        void reenviarElHashNoCambiaLaContrasena() {
             String hashActual = stored.getPassword();
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
             User result = userService.update(USER_ID, new User(null, "Ana", "ana@test.local", hashActual));
 
-            assertNotEquals(hashActual, result.getPassword());
-            assertEquals(passwordHasher.hash(hashActual), result.getPassword());
+            assertEquals(hashActual, result.getPassword());
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO P-4: con password null lanza NullPointerException y no guarda")
-        void passwordNull() {
+        @DisplayName("P-4 corregido: con password null o cualquier otra, guarda nombre y correo y no toca la contraseña")
+        void passwordIgnorada() {
+            String hashActual = stored.getPassword();
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
 
-            assertThrows(NullPointerException.class,
-                    () -> userService.update(USER_ID, new User(null, "Ana", "ana@test.local", null)));
-            verify(userRepository, never()).save(any());
+            userService.update(USER_ID, new User(null, "Ana", "ana@test.local", null));
+            userService.update(USER_ID, new User(null, "Ana", "ana@test.local", "OtraClave"));
+
+            assertEquals(hashActual, stored.getPassword());
+            verify(userRepository, times(2)).save(stored);
         }
 
         @Test
@@ -363,6 +366,65 @@ class UserServiceTest {
             actor.none();
 
             assertNotFound("Usuario no encontrado", () -> userService.findById(USER_ID));
+        }
+    }
+
+    @Nested
+    @DisplayName("changePassword (ADR-009)")
+    class ChangePassword {
+
+        @Test
+        @DisplayName("el dueño cambia su contraseña: se hashea una sola vez")
+        void dueno() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.as(USER_ID, "Patient");
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            assertEquals(passwordHasher.hash("Nueva123"), stored.getPassword());
+            assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
+            verify(userRepository).save(stored);
+        }
+
+        @Test
+        @DisplayName("un administrador cambia la de otro usuario")
+        void administrador() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.as("otro-id", "Security Admin");
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            assertEquals(passwordHasher.hash("Nueva123"), stored.getPassword());
+        }
+
+        @Test
+        @DisplayName("ADR-008: la de otro usuario responde 404 y no la cambia")
+        void ajeno() {
+            String hashActual = stored.getPassword();
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.as("otro-id", "Patient");
+
+            assertNotFound("Usuario no encontrado", () -> userService.changePassword(USER_ID, "Nueva123"));
+            assertEquals(hashActual, stored.getPassword());
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("vacía o nula: 400 \"La contraseña es obligatoria\" y no la cambia")
+        void vacia() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+
+            assertInvalidRequest("La contraseña es obligatoria", () -> userService.changePassword(USER_ID, null));
+            assertInvalidRequest("La contraseña es obligatoria", () -> userService.changePassword(USER_ID, "  "));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("id inexistente: 404")
+        void inexistente() {
+            when(userRepository.findById("x")).thenReturn(Optional.empty());
+
+            assertNotFound("Usuario no encontrado", () -> userService.changePassword("x", "Nueva123"));
         }
     }
 }

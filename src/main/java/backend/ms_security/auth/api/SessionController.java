@@ -1,5 +1,6 @@
 package backend.ms_security.auth.api;
 
+import backend.ms_security.auth.api.dto.SessionResponse;
 import backend.ms_security.auth.application.SessionService;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.ApiResponse;
@@ -22,24 +23,25 @@ public class SessionController {
     }
 
     @GetMapping("")
-    public ResponseEntity<ApiResponse<List<Session>>> find() {
-        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.find(), "Sesiones obtenidas correctamente"));
+    public ResponseEntity<ApiResponse<List<SessionResponse>>> find() {
+        List<SessionResponse> sessions = this.theSessionService.find().stream().map(SessionResponse::from).toList();
+        return ResponseEntity.ok(ApiResponse.success(sessions, "Sesiones obtenidas correctamente"));
     }
 
     @GetMapping("{id}")
-    public ResponseEntity<ApiResponse<Session>> findById(@PathVariable String id) {
-        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.findById(id), "Sesión encontrada"));
+    public ResponseEntity<ApiResponse<SessionResponse>> findById(@PathVariable String id) {
+        return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(this.theSessionService.findById(id)), "Sesión encontrada"));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Session>> create(@RequestBody Session newSession) {
+    public ResponseEntity<ApiResponse<SessionResponse>> create(@RequestBody Session newSession) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(this.theSessionService.create(newSession), "Sesión creada correctamente"));
+                .body(ApiResponse.success(SessionResponse.from(this.theSessionService.create(newSession)), "Sesión creada correctamente"));
     }
 
     @PutMapping("{id}")
-    public ResponseEntity<ApiResponse<Session>> update(@PathVariable String id, @RequestBody Session newSession) {
-        return ResponseEntity.ok(ApiResponse.success(this.theSessionService.update(id, newSession), "Sesión actualizada correctamente"));
+    public ResponseEntity<ApiResponse<SessionResponse>> update(@PathVariable String id, @RequestBody Session newSession) {
+        return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(this.theSessionService.update(id, newSession)), "Sesión actualizada correctamente"));
     }
 
     @DeleteMapping("{id}")

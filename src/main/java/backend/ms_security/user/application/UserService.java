@@ -7,6 +7,7 @@ import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
 import backend.ms_security.user.domain.Profile;
@@ -71,13 +72,30 @@ public class UserService {
         return this.theUserRepository.save(newUser);
     }
 
+    /**
+     * Actualiza nombre y correo. Ignora la contraseña si llega: el front reenviaba el hash y guardar el perfil
+     * cambiaba la contraseña (ADR-009, P-4). La contraseña se cambia con changePassword.
+     */
     public User update(String id, User newUser) {
         User actualUser = this.findById(id);
         actualUser.setName(newUser.getName());
         actualUser.setEmail(newUser.getEmail());
-        actualUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));
         this.theUserRepository.save(actualUser);
         return actualUser;
+    }
+
+    /**
+     * Cambia la contraseña: dueño o administrador (ADR-008); un usuario ajeno responde 404. Se hashea una sola vez.
+     *
+     * @throws InvalidRequestException (400) si la contraseña llega vacía
+     */
+    public void changePassword(String id, String newPassword) {
+        User actualUser = this.findById(id);
+        if (newPassword == null || newPassword.isBlank()) {
+            throw new InvalidRequestException("La contraseña es obligatoria");
+        }
+        actualUser.setPassword(this.passwordHasher.hash(newPassword));
+        this.theUserRepository.save(actualUser);
     }
 
     public void delete(String id) {
