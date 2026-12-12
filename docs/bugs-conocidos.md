@@ -50,6 +50,7 @@ Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13
 | B-7 | `PUT /api/public/security/logout` sin `id` en el cuerpo responde `500` con el cuerpo por defecto de Spring (debería ser `400`). Hallado en las pruebas manuales (E-1) | — | Validar el cuerpo en `AuthController` | Pendiente — **nuevo** |
 | B-8 | `POST /api/profiles` crea un segundo perfil aunque el usuario ya tenga uno; desde ahí `GET /api/profiles/user/{id}` responde `500` (dos resultados). Hallado en las pruebas manuales (Z-4) | `ProfileServiceTest` | `409` si ya tiene perfil e índice único sobre `profile.user` | Pendiente — **nuevo** |
 | B-9 | Borrar una foto (`DELETE /api/photos/delete`) no limpia el campo `photo` del perfil: queda apuntando a un archivo que ya no existe. Hallado en las pruebas manuales (Z-5) | — | Limpiar `photo` en `PhotoService.delete`, o que el front lo haga (confirmar con `resetPhoto`) | Pendiente — **nuevo** |
+| B-10 | Una foto subida que no se guarda en el perfil (por ejemplo, el usuario cancela) ya no la puede borrar su dueño: `DELETE /api/photos/delete` responde 404 por la regla de P-6 y el archivo queda en disco para siempre. Hallado en las pruebas manuales (F-1) | — | Registrar quién sube cada foto, junto con P-7 (fase 7) | Pendiente — **nuevo** |
 
 ## Rendimiento
 
