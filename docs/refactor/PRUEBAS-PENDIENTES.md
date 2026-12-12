@@ -64,7 +64,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
-| F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | Pendiente |
+| F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | OK en local (2026-12-12), [evidencia](pruebas/fotos.md); falta el volumen de Docker. B-10 |
 
 ## ms-clasificator
 
