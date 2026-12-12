@@ -142,6 +142,17 @@ class UserServiceTest {
             assertNull(result.getPassword());
             verify(passwordHasher, never()).hash(any());
         }
+
+        @Test
+        @DisplayName("BUG CONOCIDO B-6: guarda aunque el correo ya esté registrado (no lo consulta); después el login y el reset de ese correo responden 500")
+        void correoRepetido() {
+            when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            userService.create(new User(null, "Otra", "ana@test.local", "123456"));
+
+            verify(userRepository, never()).findByEmail(any());
+            verify(userRepository).save(any(User.class));
+        }
     }
 
     @Nested
