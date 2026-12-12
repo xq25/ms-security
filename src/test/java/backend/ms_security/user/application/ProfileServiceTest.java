@@ -145,6 +145,21 @@ class ProfileServiceTest {
     }
 
     @Test
+    @DisplayName("BUG CONOCIDO B-8: crea un segundo perfil aunque el usuario ya tenga uno (no lo consulta); después GET /api/profiles/user/{id} responde 500")
+    void createSegundoPerfil() {
+        Profile body = profile();
+        User yo = new User("yo", "Yo", "yo@test.local", "hash");
+        when(userRepository.findById("yo")).thenReturn(Optional.of(yo));
+        when(profileRepository.save(body)).thenReturn(body);
+        actor.as("yo", "Patient");
+
+        profileService.create(body);
+
+        verify(profileRepository, never()).findByUserId(any());
+        verify(profileRepository).save(body);
+    }
+
+    @Test
     @DisplayName("update solo cambia teléfono y foto; ignora el usuario del cuerpo")
     void updateTelefonoYFoto() {
         Profile actual = profile();
