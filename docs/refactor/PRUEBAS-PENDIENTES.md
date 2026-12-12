@@ -64,7 +64,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
-| F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | OK en local (2026-12-12), [evidencia](pruebas/fotos.md); falta el volumen de Docker. B-10 |
+| F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | OK (2026-12-12) en local ([fotos](pruebas/fotos.md)) y en el volumen de Docker ([evidencia](pruebas/servicios-externos.md)). B-10 |
 
 ## ms-clasificator
 
@@ -79,11 +79,11 @@ Se prueban deteniendo el contenedor (`docker compose stop <servicio>`) o quitand
 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
-| X-1 | Login con ms-notifications detenido | Credenciales y captcha correctos | 503 "No fue posible enviar el código de verificación. Intenta más tarde."; en la colección `session` no queda la sesión pendiente | `fix/servicios-externos-503` | Pendiente |
-| X-2 | Recuperar contraseña con ms-notifications detenido | `POST reset-password` con un correo registrado y con uno que no existe | Los dos: el mismo 200 de siempre. En el log, un aviso sin el correo completo | `fix/servicios-externos-503` | Pendiente |
-| X-3 | Registro con ms-notifications detenido | `POST register` | 200 con la sesión; el usuario, su rol y su perfil quedan creados. En el log, un aviso | `fix/servicios-externos-503` | Pendiente |
-| X-4 | Login sin salida a internet (reCAPTCHA y Firebase) | `POST login` y `POST login/oauth/google` | 503 "No fue posible validar el captcha. Intenta más tarde." / 503 "No fue posible verificar la identidad con el proveedor. Intenta más tarde." (no 401) | `fix/servicios-externos-503` | Pendiente |
-| X-5 | Borrar usuario con ms-clasificator detenido | `DELETE /api/users/{id}` | 503 "No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde."; el usuario, su perfil y sus roles siguen en la base (B-1) | `fix/servicios-externos-503` | Pendiente |
+| X-1 | Login con ms-notifications detenido | Credenciales y captcha correctos | 503 "No fue posible enviar el código de verificación. Intenta más tarde."; en la colección `session` no queda la sesión pendiente | `fix/servicios-externos-503` | OK en el backend (2026-12-12); el front muestra el mensaje genérico (F-1 de integración). [evidencia](pruebas/servicios-externos.md) |
+| X-2 | Recuperar contraseña con ms-notifications detenido | `POST reset-password` con un correo registrado y con uno que no existe | Los dos: el mismo 200 de siempre. En el log, un aviso sin el correo completo | `fix/servicios-externos-503` | OK (2026-12-12); el tiempo distingue el correo registrado. [evidencia](pruebas/servicios-externos.md) |
+| X-3 | Registro con ms-notifications detenido | `POST register` | 200 con la sesión; el usuario, su rol y su perfil quedan creados. En el log, un aviso | `fix/servicios-externos-503` | OK (2026-12-12), [evidencia](pruebas/servicios-externos.md) |
+| X-4 | Login sin salida a internet (reCAPTCHA y Firebase) | `POST login` y `POST login/oauth/google` | 503 "No fue posible validar el captcha. Intenta más tarde." / 503 "No fue posible verificar la identidad con el proveedor. Intenta más tarde." (no 401) | `fix/servicios-externos-503` | OK (2026-12-12), [evidencia](pruebas/servicios-externos.md) |
+| X-5 | Borrar usuario con ms-clasificator detenido | `DELETE /api/users/{id}` | 503 "No fue posible verificar las relaciones clínicas del usuario. Intenta más tarde."; el usuario, su perfil y sus roles siguen en la base (B-1) | `fix/servicios-externos-503` | OK (2026-12-12), [evidencia](pruebas/servicios-externos.md) |
 
 ## Errores y registro
 
@@ -91,5 +91,5 @@ Se prueban deteniendo el contenedor (`docker compose stop <servicio>`) o quitand
 |---|---|---|---|---|---|
 | E-1 | Códigos de error de la fase 2 | Pedir por id un usuario, rol o permiso inexistente; crear un duplicado | 404 o 409 con `ApiResponse` de error y el mensaje del dominio | #20 | B-6 y B-7 (2026-12-12): el resto OK, [evidencia](pruebas/persistencia-errores.md) |
 | L-1 | Registro sin secretos | Revisar los logs del contenedor después de A-1 a A-6 y C-1 | No aparecen tokens, la cabecera `Authorization`, códigos 2FA ni hashes de contraseña; los correos van enmascarados | #19 | Parcial (2026-12-12): OK en P-1, E-1, autorización y autenticación (login, 2FA, reset, OAuth), salvo el correo en la traza del 500 de B-6 y en el `DEBUG` del interceptor (URL de `users/email/{correo}`); también en el contenedor después de C-1 ([clasificator](pruebas/clasificator.md)). [Evidencia](pruebas/persistencia-errores.md) |
-| L-2 | La sesión sobrevive a un reinicio | Iniciar sesión; `docker compose restart ms-security`; usar la app | Sigue con la misma sesión, sin volver al login (S-2) | `fix/s2-clave-jwt` | Pendiente (requiere I-4) |
-| L-3 | Sin `JWT_SECRET` no arranca | Quitar `JWT_SECRET` (o dejar uno de menos de 64 caracteres) y arrancar | El contenedor se detiene; el log dice "jwt.secret debe tener al menos 64 bytes…" | `fix/s2-clave-jwt` | Pendiente |
+| L-2 | La sesión sobrevive a un reinicio | Iniciar sesión; `docker compose restart ms-security`; usar la app | Sigue con la misma sesión, sin volver al login (S-2) | `fix/s2-clave-jwt` | OK (2026-12-12), [evidencia](pruebas/servicios-externos.md) |
+| L-3 | Sin `JWT_SECRET` no arranca | Quitar `JWT_SECRET` (o dejar uno de menos de 64 caracteres) y arrancar | El contenedor se detiene; el log dice "jwt.secret debe tener al menos 64 bytes…" | `fix/s2-clave-jwt` | OK (2026-12-12), [evidencia](pruebas/servicios-externos.md) |
