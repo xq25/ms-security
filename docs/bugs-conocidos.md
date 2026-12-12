@@ -51,6 +51,7 @@ Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13
 | B-8 | `POST /api/profiles` crea un segundo perfil aunque el usuario ya tenga uno; desde ahí `GET /api/profiles/user/{id}` responde `500` (dos resultados). Hallado en las pruebas manuales (Z-4) | `ProfileServiceTest` | `409` si ya tiene perfil e índice único sobre `profile.user` | Pendiente — **nuevo** |
 | B-9 | Borrar una foto (`DELETE /api/photos/delete`) no limpia el campo `photo` del perfil: queda apuntando a un archivo que ya no existe. Hallado en las pruebas manuales (Z-5) | — | Limpiar `photo` en `PhotoService.delete`. El front (`resetPhoto`) borra el archivo al pulsar "Quitar foto", antes de guardar: si no guarda, el perfil queda roto (visto en Z-5) | Pendiente — **nuevo** |
 | B-10 | Una foto subida que no se guarda en el perfil (por ejemplo, el usuario cancela) ya no la puede borrar su dueño: `DELETE /api/photos/delete` responde 404 por la regla de P-6 y el archivo queda en disco para siempre. Hallado en las pruebas manuales (F-1) | — | Registrar quién sube cada foto, junto con P-7 (fase 7) | Pendiente — **nuevo** |
+| B-11 | `DELETE /api/users/{id}` borra el usuario, su perfil y sus roles, pero no sus sesiones: quedan en `session` apuntando a un usuario que ya no existe (visto en C-2) | — | — | Pendiente de decisión (borrarlas o cerrarlas al borrar el usuario) |
 
 ## Rendimiento
 
