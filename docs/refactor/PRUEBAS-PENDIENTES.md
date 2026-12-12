@@ -7,6 +7,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 - Cada PR que cambie algo de este tipo agrega sus filas aquí, en el mismo PR. Su descripción incluye además la sección "Verificación manual sugerida".
 - Las filas están agrupadas por flujo, no por PR, para recorrerlas de una sola vez. La columna Origen dice de qué PR viene cada una.
 - Estado: `Pendiente`, `OK (fecha)` o el bug encontrado (con su fila en [bugs-conocidos](../bugs-conocidos.md)). Si un PR posterior cambia el resultado esperado, se edita la fila y se agrega el PR al Origen.
+- La evidencia de cada recorrido (comandos y respuestas, sin secretos) queda en [pruebas/](pruebas/), un archivo por rama `test/pruebas-…`. Desde 2026-12-12 se prueba contra la base `ms-security-refactor` ([ADR-017](../adr/ADR-017-base-de-datos-del-refactor.md)).
 - Las rutas de `/api/public/security` son las de `AuthController`; las de `getway/security/api` son las de `InternalController` (plan 7.1).
 
 ## Auth
@@ -57,7 +58,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
-| P-1 | Los datos que ya existen en Atlas se siguen leyendo | Listar y consultar usuarios, roles, permisos, rolePermission, userRole, perfiles y sesiones creados antes del refactor | Se leen sin errores y con todos sus campos (incluidas las referencias `@DBRef`) | #18, #21 | Pendiente |
+| P-1 | Los datos que ya existen en Atlas se siguen leyendo | Listar y consultar usuarios, roles, permisos, rolePermission, userRole, perfiles y sesiones creados antes del refactor | Se leen sin errores y con todos sus campos (incluidas las referencias `@DBRef`) | #18, #21 | OK (2026-12-12), [evidencia](pruebas/persistencia-errores.md). `/api/sessions` sin permisos en Atlas (fase 6); lentitud: R-1 |
 
 ## Fotos
 
@@ -88,7 +89,7 @@ Se prueban deteniendo el contenedor (`docker compose stop <servicio>`) o quitand
 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
-| E-1 | Códigos de error de la fase 2 | Pedir por id un usuario, rol o permiso inexistente; crear un duplicado | 404 o 409 con `ApiResponse` de error y el mensaje del dominio | #20 | Pendiente |
-| L-1 | Registro sin secretos | Revisar los logs del contenedor después de A-1 a A-6 y C-1 | No aparecen tokens, la cabecera `Authorization`, códigos 2FA ni hashes de contraseña; los correos van enmascarados | #19 | Pendiente |
+| E-1 | Códigos de error de la fase 2 | Pedir por id un usuario, rol o permiso inexistente; crear un duplicado | 404 o 409 con `ApiResponse` de error y el mensaje del dominio | #20 | B-6 y B-7 (2026-12-12): el resto OK, [evidencia](pruebas/persistencia-errores.md) |
+| L-1 | Registro sin secretos | Revisar los logs del contenedor después de A-1 a A-6 y C-1 | No aparecen tokens, la cabecera `Authorization`, códigos 2FA ni hashes de contraseña; los correos van enmascarados | #19 | Parcial (2026-12-12): OK en P-1 y E-1 salvo el correo en la traza del 500 de B-6; faltan login, reset y C-1. [Evidencia](pruebas/persistencia-errores.md) |
 | L-2 | La sesión sobrevive a un reinicio | Iniciar sesión; `docker compose restart ms-security`; usar la app | Sigue con la misma sesión, sin volver al login (S-2) | `fix/s2-clave-jwt` | Pendiente (requiere I-4) |
 | L-3 | Sin `JWT_SECRET` no arranca | Quitar `JWT_SECRET` (o dejar uno de menos de 64 caracteres) y arrancar | El contenedor se detiene; el log dice "jwt.secret debe tener al menos 64 bytes…" | `fix/s2-clave-jwt` | Pendiente |

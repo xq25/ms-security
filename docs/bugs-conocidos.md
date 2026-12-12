@@ -46,3 +46,11 @@ Sin prueba unitaria (se verifican de otra forma): S-12 (límites en nginx), S-13
 | B-3 | `addRolePermission` no impide asignar dos veces el mismo permiso a un rol | `RolePermissionServiceTest` | Pendiente de decisión | Pendiente |
 | B-4 | `POST /api/user-role/user/{u}/role/{r}` con un rol que el usuario ya tiene responde `404` (debería ser `409`) | `UserRoleControllerTest` | Cambiar a `ConflictException` (cambia el código que ve el front) | Pendiente — **nuevo** |
 | B-5 | `POST /api/photos/upload` con un archivo vacío o que no es imagen responde `500` con el cuerpo por defecto de Spring (debería ser `400` con `ApiResponse`) | `PhotoControllerTest` | Excepción de validación en el `GlobalExceptionHandler` (cambia el código que ve el front) | Pendiente — **nuevo** |
+| B-6 | `POST /api/users` (y `PUT /api/users/{id}`) no comprueba si el correo ya existe: crea un segundo usuario con el mismo correo. Desde ahí el login y `reset-password` de ese correo responden `500` (`IncorrectResultSizeDataAccessException`, con el correo completo en la traza). El registro sí lo comprueba, pero distingue mayúsculas. Hallado en las pruebas manuales (E-1) | `UserServiceTest` | `409` en `create`/`update` e índice único sobre `user.email` (normalizado) | Pendiente — **nuevo** |
+| B-7 | `PUT /api/public/security/logout` sin `id` en el cuerpo responde `500` con el cuerpo por defecto de Spring (debería ser `400`). Hallado en las pruebas manuales (E-1) | — | Validar el cuerpo en `AuthController` | Pendiente — **nuevo** |
+
+## Rendimiento
+
+| Código | Comportamiento actual | Medición | Se corrige con | Estado |
+|---|---|---|---|---|
+| R-1 | Cada `@DBRef` se carga con una consulta aparte. Una petición autorizada (también `authorize` de ms-clasificator) hace unas 15 consultas: 1,6 s desde local contra Atlas (~100 ms por consulta). `GET /api/role-permission/role/{id}` de `admin` tarda 33 s. Hallado en las pruebas manuales (P-1) | [pruebas/persistencia-errores.md](refactor/pruebas/persistencia-errores.md) | Pendiente de decisión; relacionado con la comparación de permisos de la fase 6 (ADR-013) | Pendiente — **nuevo** |

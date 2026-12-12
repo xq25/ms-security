@@ -28,6 +28,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [014](ADR-014-autenticacion-y-sesiones.md) | Autenticación y sesiones (S-1…S-5, S-7) | Aceptado | Seguridad |
 | [015](ADR-015-endurecimiento.md) | Endurecimiento: límites, registro, sesiones y secreto entre servicios | Aceptado | Seguridad / Infraestructura |
 | [016](ADR-016-registros-publicos-de-ms-clasificator.md) | Registros públicos de ms-clasificator (D-9) | Propuesto | Seguridad / Arquitectura |
+| [017](ADR-017-base-de-datos-del-refactor.md) | Base de datos del refactor (`ms-security-refactor`) | Aceptado | Persistencia / Pruebas |
 
 ## Plantilla
 
