@@ -6,6 +6,8 @@ import backend.ms_security.shared.infrastructure.persistence.ReferenceBatchReade
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -42,9 +44,14 @@ class UserRolePersistenceAdapter implements UserRoleRepository {
         return Optional.ofNullable(repository.getByUserIdAndRoleId(userId, roleId));
     }
 
+    /** El índice único usuario_rol_unico (docker/init, ADR-010) es la última barrera: un repetido responde 409, no 500. */
     @Override
     public UserRole save(UserRole userRole) {
-        return repository.save(userRole);
+        try {
+            return repository.save(userRole);
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("El usuario ya tiene asignado este rol");
+        }
     }
 
     @Override

@@ -1,6 +1,6 @@
 # ADR-013: Coincidencia de permisos por patrón de ruta
 
-- **Estado:** Aceptado (revisado el 2026-12-13: opción B, en lugar de `PathPattern`)
+- **Estado:** Aceptado (revisado el 2026-12-13: opción B en lugar de `PathPattern`, y un solo estándar `{id}` sin `?`)
 - **Fecha:** 2026-12-08
 - **Área:** Seguridad
 - **Cierra:** D-5 y el hallazgo S-11 del [plan](../refactor/PLAN-REFACTOR.md)
@@ -18,9 +18,9 @@ La primera versión de este ADR proponía `PathPattern` de Spring. Al diseñar l
    - un **tramo fijo** (`count`, `me`) debe ser igual;
    - un **tramo con hueco** (`{id}`, o `CC{id}`: texto fijo y el hueco al final) acepta en el hueco **solo un id completo**: 24 caracteres hexadecimales (ObjectId) o un número. Una palabra nunca llena un hueco.
 2. La URL real se compara tramo por tramo con los permisos del método, que se traen con **una consulta**; se concede si alguno de los roles del usuario tiene alguno de los permisos que coinciden (una consulta de existencia, [ADR-023](ADR-023-referencias-en-bloque.md)).
-3. **Formato viejo:** `?` se lee como `{id}`; `/api/users/?` y `CC?` siguen funcionando sin migrar los datos.
-4. **Al guardar un permiso** (`POST`/`PUT /api/permissions`), la ruta se normaliza: cada hueco (`?` o `{nombre}`) pasa a `{id}`. Una ruta mal escrita (sin `/` inicial, con tramos vacíos o barra final, caracteres no permitidos, hueco que no va al final de su tramo) o sin método responde 400. Dos permisos con el mismo método y la misma ruta normalizada son el mismo: 409, también al editar.
-5. **Migración:** el script de inicialización ([ADR-010](ADR-010-roles-permisos-y-script-de-inicializacion.md)) escribe los permisos como `{id}`. En la base del refactor ([ADR-017](ADR-017-base-de-datos-del-refactor.md)) convierte los existentes directamente: no hay nada desplegado que dependa del formato viejo.
+3. **Un estándar para todo:** el hueco se escribe siempre `{id}`, en la base, en el script, en la API y en el front; y la ruta que se pregunta (`authorize` y `permissions-validation`) es siempre la **real**, con sus ids. `?` no es un hueco en ningún lado: ni en un permiso guardado ni en una pregunta. Decisión del 2026-12-13, después de ver que el front preguntaba `PUT /api/clinical-records/?`: aceptar `?` solo en algunas partes habría sido una excepción más.
+4. **Al guardar un permiso** (`POST`/`PUT /api/permissions`), una ruta mal escrita responde 400: sin `/` inicial, con tramos vacíos o barra final, caracteres no permitidos (también `?`), o un hueco que no es `{id}` o no va al final de su tramo. Sin método, 400. Mismo método y misma ruta que otro permiso, 409, también al editar; el índice único `permiso_por_ruta` es la última barrera.
+5. **Migración:** `docker/init/mongo-init.js` ([ADR-010](ADR-010-roles-permisos-y-script-de-inicializacion.md)) convierte `?` → `{id}` en los permisos existentes y escribe los nuevos como `{id}`. Se corre antes de desplegar (INTEGRACION-PENDIENTE, I-10); el front cambia sus tres preguntas con `?` (F-10).
 6. `permissions-validation` y `authorize` no cambian de contrato: reciben la URL real, como hoy.
 
 ## Ejemplos
@@ -28,7 +28,7 @@ La primera versión de este ADR proponía `PathPattern` de Spring. Al diseñar l
 |---|---|---|
 | `/api/patients/{id}` | `GET /api/patients/6a0b…f5` | coincide |
 | `/api/patients/{id}` | `GET /api/patients/count` | no coincide: hace falta `/api/patients/count` |
-| `/api/users/?` (formato viejo) | `GET /api/users/6a0b…f5` | coincide |
+| `/api/clinical-records/{id}` | `PUT /api/clinical-records/?` | no coincide: la pregunta lleva el id real |
 | `/api/patients/document/CC{id}` | `GET /api/patients/document/CC10203040` | coincide, igual que antes |
 | `…/doctor/me/image-type/{id}` | `GET …/doctor/me/image-type/5` | coincide: `me` es texto fijo |
 | `…/doctor/{id}/image-type/{id}` | `GET …/doctor/me/image-type/5` | no coincide |

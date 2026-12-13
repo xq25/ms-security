@@ -2,6 +2,8 @@ package backend.ms_security.access.infrastructure.persistence;
 
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -26,9 +28,14 @@ class RolePersistenceAdapter implements RoleRepository {
         return repository.findById(id);
     }
 
+    /** El índice único rol_por_nombre (docker/init, ADR-010) es la última barrera: un repetido responde 409, no 500. */
     @Override
     public Role save(Role role) {
-        return repository.save(role);
+        try {
+            return repository.save(role);
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("Ya existe un rol con ese nombre");
+        }
     }
 
     @Override

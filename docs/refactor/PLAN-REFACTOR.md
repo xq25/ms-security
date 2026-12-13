@@ -240,6 +240,8 @@ Un usuario puede tener varios roles (hoy 9 de los 11 usuarios con `Patient` tamb
 
 ### 5.3 Matriz de permisos
 
+> Desde `feat/f6-script-inicializacion` la fuente única es [`docker/init/permisos.json`](../../docker/init/permisos.json), con las decisiones de [ADR-010](../adr/ADR-010-roles-permisos-y-script-de-inicializacion.md) §6. Esta tabla queda como la propuesta original.
+
 Leyenda: **P** = Patient, **D** = Doctor, **A** = admin, **S** = Security Admin. Derivada de los controladores de ambos servicios, de las llamadas del front (`src/app/services/**`, `side-bar.service.ts`) y de ms-clasificator ADR-014. Las filas marcadas *(confirmar)* dependen de una pantalla cuyo uso exacto por rol hay que verificar en el refactor.
 
 #### ms-security — rutas propias

@@ -75,9 +75,9 @@ class PermissionServiceTest {
     }
 
     @Test
-    @DisplayName("ADR-013: create guarda la ruta como patrón; ? y {nombre} pasan a {id}")
+    @DisplayName("ADR-013: create guarda el patrón recortado")
     void create() {
-        Permission p = permission(null, " /api/patients/document/CC?/x/{userId} ", "PUT");
+        Permission p = permission(null, " /api/patients/document/CC{id}/x/{id} ", "PUT");
         when(permissionRepository.findByMethod("PUT")).thenReturn(List.of());
         when(permissionRepository.save(p)).thenReturn(p);
 
@@ -87,20 +87,10 @@ class PermissionServiceTest {
     }
 
     @Test
-    @DisplayName("ADR-013: /api/users/{id} es el mismo permiso que /api/users/? ya guardado")
-    void createDuplicadoFormatoViejo() {
-        when(permissionRepository.findByMethod("GET")).thenReturn(List.of(permission("p-1", "/api/users/?", "GET")));
-
-        assertConflict("El permiso con esas características ya existe",
-                () -> permissionService.create(permission(null, "/api/users/{id}", "GET")));
-        verify(permissionRepository, never()).save(any());
-    }
-
-    @Test
     @DisplayName("ADR-013: una ruta mal escrita o sin método responde 400 y no se guarda")
     void createInvalido() {
-        String invalid = "La ruta del permiso no es válida: debe empezar con /, sin tramos vacíos, y cada hueco ({id} o ?) al final de su tramo";
-        for (String url : new String[] {"api/users", "/api//users", "/api/users/", "/api/{id}x", "/api/?x", "/api/a b", "/api/{1d}"}) {
+        String invalid = "La ruta del permiso no es válida: debe empezar con /, sin tramos vacíos, y cada hueco escrito {id} al final de su tramo";
+        for (String url : new String[] {"api/users", "/api//users", "/api/users/", "/api/{id}x", "/api/users/?", "/api/{userId}", "/api/a b"}) {
             assertInvalidRequest(invalid, () -> permissionService.create(permission(null, url, "GET")));
         }
         assertInvalidRequest("La ruta del permiso es obligatoria", () -> permissionService.create(permission(null, " ", "GET")));
@@ -110,13 +100,13 @@ class PermissionServiceTest {
     }
 
     @Test
-    @DisplayName("update normaliza la ruta y no se cuenta a sí mismo como duplicado")
-    void updateNormaliza() {
-        Permission actual = permission("p-1", "/api/users/?", "GET");
+    @DisplayName("update valida la ruta y no se cuenta a sí mismo como duplicado")
+    void updateValida() {
+        Permission actual = permission("p-1", "/api/users/{id}", "GET");
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(actual));
         when(permissionRepository.findByMethod("GET")).thenReturn(List.of(actual));
 
-        permissionService.update("p-1", permission(null, "/api/users/?", "GET"));
+        permissionService.update("p-1", permission(null, " /api/users/{id} ", "GET"));
 
         assertEquals("/api/users/{id}", actual.getUrl());
         verify(permissionRepository).save(actual);
@@ -127,7 +117,7 @@ class PermissionServiceTest {
     void updateDuplicado() {
         Permission actual = permission("p-1", "/api/users", "GET");
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(actual));
-        when(permissionRepository.findByMethod("DELETE")).thenReturn(List.of(permission("p-2", "/api/roles/?", "DELETE")));
+        when(permissionRepository.findByMethod("DELETE")).thenReturn(List.of(permission("p-2", "/api/roles/{id}", "DELETE")));
 
         assertConflict("El permiso con esas características ya existe",
                 () -> permissionService.update("p-1", permission(null, "/api/roles/{id}", "DELETE")));

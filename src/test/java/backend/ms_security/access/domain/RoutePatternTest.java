@@ -24,9 +24,10 @@ class RoutePatternTest {
             "/api/patients/{id},                         /api/patients/12/x,                      false",
             "/api/patients/{id},                         /api/patients/12/,                       false",
             "/api/patients/count,                        /api/patients/count,                     true",
-            "/api/users/?,                               /api/users/6a0b6a301041bc61dc39cbf5,     true",
-            "/api/users/?/session/?,                     /api/users/6a0b6a301041bc61dc39cbf5/session/7, true",
-            "/api/patients/document/CC?,                 /api/patients/document/CC10203040,       true",
+            "/api/users/{id}/session/{id},               /api/users/6a0b6a301041bc61dc39cbf5/session/7, true",
+            "/api/users/?,                               /api/users/6a0b6a301041bc61dc39cbf5,     false",
+            "/api/users/{id},                            /api/users/?,                            false",
+            "/api/patients/document/CC?,                 /api/patients/document/CC10203040,       false",
             "/api/patients/document/CC{id},              /api/patients/document/CC10203040,       true",
             "/api/patients/document/CC{id},              /api/patients/document/TI10203040,       false",
             "/api/patients/document/CC{id},              /api/patients/document/CC,               false",
@@ -53,11 +54,11 @@ class RoutePatternTest {
     }
 
     @ParameterizedTest(name = "{0} → {1}")
-    @DisplayName("normalize: cada hueco pasa a {id}")
+    @DisplayName("normalize: un patrón válido se guarda recortado y sin cambios")
     @CsvSource({
-            "/api/users/?,                     /api/users/{id}",
-            "/api/users/{userId}/session/?,    /api/users/{id}/session/{id}",
-            "/api/patients/document/CC?,       /api/patients/document/CC{id}",
+            "/api/users/{id},                  /api/users/{id}",
+            "/api/users/{id}/session/{id},     /api/users/{id}/session/{id}",
+            "/api/patients/document/CC{id},    /api/patients/document/CC{id}",
             "' /api/roles ',                   /api/roles",
             "/,                                /",
     })
@@ -66,9 +67,9 @@ class RoutePatternTest {
     }
 
     @ParameterizedTest
-    @DisplayName("normalize: patrones mal escritos")
-    @ValueSource(strings = {"api/users", "/api//users", "/api/users/", "/api/{id}x", "/api/?x", "/api/??", "/api/{id}{id}",
-            "/api/a b", "/api/{1d}", "/api/{}", "/api/{id", "/api/x?y"})
+    @DisplayName("normalize: patrones mal escritos; ? (formato viejo) y huecos con otro nombre tampoco valen")
+    @ValueSource(strings = {"api/users", "/api//users", "/api/users/", "/api/{id}x", "/api/?", "/api/users/?", "/api/CC?",
+            "/api/{userId}", "/api/{id}{id}", "/api/a b", "/api/{1d}", "/api/{}", "/api/{id", "/api/x?y"})
     void invalido(String pattern) {
         assertTrue(RoutePattern.normalize(pattern).isEmpty());
     }
