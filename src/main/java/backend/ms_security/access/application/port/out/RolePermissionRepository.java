@@ -18,8 +18,8 @@ public interface RolePermissionRepository {
 
     Optional<RolePermission> findByRoleIdAndPermissionId(String roleId, String permissionId);
 
-    /** Si alguno de los roles tiene el permiso (R-1: una sola consulta). */
-    boolean existsByRoleIdsAndPermissionId(List<String> roleIds, String permissionId);
+    /** Si alguno de los roles tiene alguno de los permisos (R-1, ADR-013: una sola consulta). */
+    boolean existsByRoleIdsAndPermissionIds(List<String> roleIds, List<String> permissionIds);
 
     RolePermission save(RolePermission rolePermission);
 

@@ -28,25 +28,26 @@ class RolePermissionPersistenceAdapterTest {
             mock(RolePermissionMongoRepository.class), mock(ReferenceBatchReader.class), mongo);
 
     @Test
-    @DisplayName("una consulta con $in de los roles y el permiso")
+    @DisplayName("una consulta con $in de los roles y de los permisos que coinciden")
     void unaConsulta() {
         when(mongo.exists(any(Query.class), eq("rolePermission"))).thenReturn(true);
 
-        assertTrue(adapter.existsByRoleIdsAndPermissionId(List.of(ADMIN, PATIENT), PERMISSION));
+        assertTrue(adapter.existsByRoleIdsAndPermissionIds(List.of(ADMIN, PATIENT), List.of(PERMISSION)));
 
         ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
         verify(mongo, times(1)).exists(query.capture(), eq("rolePermission"));
         Document filter = query.getValue().getQueryObject();
         assertEquals(List.of(new ObjectId(ADMIN), new ObjectId(PATIENT)), ((Document) filter.get("role.$id")).get("$in"));
-        assertEquals(new ObjectId(PERMISSION), filter.get("permission.$id"));
+        assertEquals(List.of(new ObjectId(PERMISSION)), ((Document) filter.get("permission.$id")).get("$in"));
     }
 
     @Test
     @DisplayName("sin roles o con ids inválidos responde false sin consultar")
     void sinRoles() {
-        assertFalse(adapter.existsByRoleIdsAndPermissionId(List.of(), PERMISSION));
-        assertFalse(adapter.existsByRoleIdsAndPermissionId(List.of("x"), PERMISSION));
-        assertFalse(adapter.existsByRoleIdsAndPermissionId(List.of(ADMIN), "x"));
+        assertFalse(adapter.existsByRoleIdsAndPermissionIds(List.of(), List.of(PERMISSION)));
+        assertFalse(adapter.existsByRoleIdsAndPermissionIds(List.of("x"), List.of(PERMISSION)));
+        assertFalse(adapter.existsByRoleIdsAndPermissionIds(List.of(ADMIN), List.of("x")));
+        assertFalse(adapter.existsByRoleIdsAndPermissionIds(List.of(ADMIN), null));
         verifyNoInteractions(mongo);
     }
 }

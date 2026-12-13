@@ -77,9 +77,10 @@ class AuthorizationServiceTest {
     @Test
     void permitido_devuelveSuccessConUsuarioYRoles() {
         tokenValido();
-        when(permissionRepository.findByUrlAndMethod("/api/patients/?", "GET")).thenReturn(Optional.ofNullable(permission));
+        permission.setUrl("/api/patients/?");
+        when(permissionRepository.findByMethod("GET")).thenReturn(List.of(permission));
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
-        when(rolePermissionRepository.existsByRoleIdsAndPermissionId(List.of("r-patient"), "p-1")).thenReturn(true);
+        when(rolePermissionRepository.existsByRoleIdsAndPermissionIds(List.of("r-patient"), List.of("p-1"))).thenReturn(true);
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/patients/12", "GET");
 
@@ -92,13 +93,14 @@ class AuthorizationServiceTest {
     void sinPermiso_devuelveDeniedPeroInformaUsuarioYRoles() {
         tokenValido();
         Role doctorRole = new Role("r-doctor", "Doctor", "Doctor");
-        when(permissionRepository.findByUrlAndMethod("/api/users", "GET")).thenReturn(Optional.ofNullable(permission));
+        permission.setUrl("/api/users");
+        when(permissionRepository.findByMethod("GET")).thenReturn(List.of(permission));
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(
                 new UserRole(user, patientRole),
                 new UserRole(user, doctorRole),
                 new UserRole(user, null) // DBRef roto: se ignora
         ));
-        when(rolePermissionRepository.existsByRoleIdsAndPermissionId(anyList(), anyString())).thenReturn(false);
+        when(rolePermissionRepository.existsByRoleIdsAndPermissionIds(anyList(), anyList())).thenReturn(false);
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users", "GET");
 
@@ -106,13 +108,13 @@ class AuthorizationServiceTest {
         assertEquals(USER_ID, decision.getUser().getId());
         assertEquals(List.of("Patient", "Doctor"), decision.getRoleNames());
         // R-1: una sola consulta con todos los roles válidos (el DBRef roto no entra)
-        verify(rolePermissionRepository).existsByRoleIdsAndPermissionId(List.of("r-patient", "r-doctor"), "p-1");
+        verify(rolePermissionRepository).existsByRoleIdsAndPermissionIds(List.of("r-patient", "r-doctor"), List.of("p-1"));
     }
 
     @Test
     void permisoInexistente_devuelveDenied() {
         tokenValido();
-        when(permissionRepository.findByUrlAndMethod("/api/no-existe", "GET")).thenReturn(Optional.ofNullable(null));
+        when(permissionRepository.findByMethod("GET")).thenReturn(List.of());
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/no-existe", "GET");
@@ -145,38 +147,64 @@ class AuthorizationServiceTest {
     // ---- Caracterización de la fase 1 (ADR-005) ----
 
     @Nested
-    @DisplayName("Normalización de la URL (S-11)")
-    class NormalizacionDeUrl {
+    @DisplayName("Coincidencia por patrón (ADR-013, opción B; S-11 corregido)")
+    class CoincidenciaPorPatron {
 
-        private void evaluarYVerificar(String url, String permisoBuscado) {
+        private static Permission permiso(String id, String url) {
+            Permission p = new Permission();
+            p.setId(id);
+            p.setUrl(url);
+            return p;
+        }
+
+        /** Evalúa GET url con esos permisos guardados y devuelve los ids de permiso que coincidieron. */
+        @SuppressWarnings("unchecked")
+        private List<String> coincidencias(String url, Permission... guardados) {
             tokenValido();
+            when(permissionRepository.findByMethod("GET")).thenReturn(List.of(guardados));
+            when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
+            lenient().when(rolePermissionRepository.existsByRoleIdsAndPermissionIds(anyList(), anyList())).thenReturn(true);
             authorizationService.evaluate(TOKEN, url, "GET");
-            verify(permissionRepository).findByUrlAndMethod(permisoBuscado, "GET");
+            var captor = org.mockito.ArgumentCaptor.forClass(List.class);
+            verify(rolePermissionRepository, atMostOnce()).existsByRoleIdsAndPermissionIds(anyList(), captor.capture());
+            return captor.getAllValues().isEmpty() ? List.of() : (List<String>) captor.getValue();
         }
 
         @Test
-        @DisplayName("ObjectIds y números se reemplazan por ?")
-        void idsYNumeros() {
-            evaluarYVerificar("/api/users/665f1c2a9b1e8a3d4c5b6a71/session/12", "/api/users/?/session/?");
+        @DisplayName("formato viejo: ? se lee como {id}, con ObjectIds y números")
+        void formatoViejo() {
+            assertEquals(List.of("p-1"), coincidencias("/api/users/665f1c2a9b1e8a3d4c5b6a71/session/12",
+                    permiso("p-1", "/api/users/?/session/?")));
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-11: \"me\" no se reemplaza y necesita su propio permiso")
-        void meNoSeReemplaza() {
-            evaluarYVerificar("/api/medical-images/undianosed/doctor/me/image-type/5",
-                    "/api/medical-images/undianosed/doctor/me/image-type/?");
+        @DisplayName("una palabra no llena un hueco: /api/patients/{id} no da /api/patients/count")
+        void countNoEsUnId() {
+            assertEquals(List.of("p-2"), coincidencias("/api/patients/count",
+                    permiso("p-1", "/api/patients/{id}"), permiso("p-2", "/api/patients/count")));
+            assertEquals(List.of(), coincidencias("/api/patients/count", permiso("p-1", "/api/patients/{id}")));
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-11: un documento CC10203040 queda CC? (un permiso por tipo de documento)")
+        @DisplayName("\"me\" es texto fijo: coincide su permiso y no el de la cola de otro doctor")
+        void meEsTextoFijo() {
+            assertEquals(List.of("p-me"), coincidencias("/api/medical-images/undianosed/doctor/me/image-type/5",
+                    permiso("p-me", "/api/medical-images/undianosed/doctor/me/image-type/{id}"),
+                    permiso("p-otro", "/api/medical-images/undianosed/doctor/{id}/image-type/{id}")));
+        }
+
+        @Test
+        @DisplayName("documento: CC? coincide con CC10203040 y no con TI10203040")
         void documentoConPrefijo() {
-            evaluarYVerificar("/api/patients/document/CC10203040", "/api/patients/document/CC?");
+            assertEquals(List.of("p-cc"), coincidencias("/api/patients/document/CC10203040",
+                    permiso("p-cc", "/api/patients/document/CC?"), permiso("p-ti", "/api/patients/document/TI{id}")));
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO S-11: cualquier número de cualquier segmento se vuelve comodín")
+        @DisplayName("S-11 corregido: un número dentro de un tramo ya no se vuelve comodín")
         void numerosQueNoSonIds() {
-            evaluarYVerificar("/api/v2/users", "/api/v?/users");
+            assertEquals(List.of("p-1"), coincidencias("/api/v2/users", permiso("p-1", "/api/v2/users")));
+            assertEquals(List.of(), coincidencias("/api/users/email/ana23@x.com", permiso("p-1", "/api/users/email/{id}")));
         }
     }
 

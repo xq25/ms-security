@@ -14,7 +14,8 @@ public interface PermissionRepository {
 
     Optional<Permission> findById(String id);
 
-    Optional<Permission> findByUrlAndMethod(String url, String method);
+    /** Los permisos de un método HTTP, para compararlos por patrón (ADR-013). */
+    List<Permission> findByMethod(String method);
 
     Permission save(Permission permission);
 

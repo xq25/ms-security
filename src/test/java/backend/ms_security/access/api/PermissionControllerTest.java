@@ -84,7 +84,7 @@ class PermissionControllerTest {
     @Test
     @DisplayName("POST /api/permissions → 409 si ya existe la misma url y método")
     void crearDuplicado() throws Exception {
-        when(permissionRepository.findByUrlAndMethod("/api/roles", "GET")).thenReturn(Optional.ofNullable(permission));
+        when(permissionRepository.findByMethod("GET")).thenReturn(List.of(permission));
         mockMvc.perform(post("/api/permissions").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))

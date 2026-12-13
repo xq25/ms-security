@@ -27,8 +27,8 @@ class PermissionPersistenceAdapter implements PermissionRepository {
     }
 
     @Override
-    public Optional<Permission> findByUrlAndMethod(String url, String method) {
-        return Optional.ofNullable(repository.getPermission(url, method));
+    public List<Permission> findByMethod(String method) {
+        return repository.getByMethod(method);
     }
 
     @Override

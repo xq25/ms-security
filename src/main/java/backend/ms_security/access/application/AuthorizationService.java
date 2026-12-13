@@ -5,6 +5,7 @@ import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
+import backend.ms_security.access.domain.RoutePattern;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
@@ -51,7 +52,8 @@ public class AuthorizationService {
 
     /**
      * Evalúa si el usuario del token puede usar MÉTODO + URL y devuelve, además, quién es y sus roles.
-     * Regla: los ids de la URL se reemplazan por "?" y se busca el permiso en alguno de los roles del usuario.
+     * Regla (ADR-013, opción B): la URL real se compara por patrón con los permisos del método ({@link RoutePattern});
+     * se concede si alguno de los roles del usuario tiene alguno de los permisos que coinciden.
      *
      * @param token token de la cabecera Authorization sin el prefijo "Bearer ", o null si no vino
      */
@@ -68,17 +70,20 @@ public class AuthorizationService {
             return this.passwordResetDecision(theUser, session, url, method);
         }
 
-        url = url.replaceAll("[0-9a-fA-F]{24}|\\d+", "?");
-        log.debug("Validando permiso {} {}", method, url);
-
-        Permission thePermission = this.thePermissionRepository.findByUrlAndMethod(url, method).orElse(null);
+        log.debug("Validando permiso {}", method);
+        // ADR-013 (opción B): una consulta trae los permisos del método y se comparan por patrón en memoria.
+        final String path = url;
+        List<String> permissionIds = this.thePermissionRepository.findByMethod(method).stream()
+                .filter(p -> RoutePattern.matches(p.getUrl(), path))
+                .map(Permission::getId)
+                .toList();
         List<UserRole> roles = this.theUserRoleRepository.findByUserId(theUser.getId());
         List<String> roleNames = this.getRoleNames(roles);
         List<String> roleIds = roles.stream().map(UserRole::getRole).filter(Objects::nonNull).map(Role::getId).toList();
 
         // R-1 (ADR-023): una sola consulta para todos los roles, en vez de una (con sus referencias) por rol.
-        if (thePermission != null
-                && this.theRolePermissionRepository.existsByRoleIdsAndPermissionId(roleIds, thePermission.getId())) {
+        if (!permissionIds.isEmpty() && !roleIds.isEmpty()
+                && this.theRolePermissionRepository.existsByRoleIdsAndPermissionIds(roleIds, permissionIds)) {
             log.debug("Permiso concedido");
             return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames, session.getId(), null);
         }
