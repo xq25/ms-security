@@ -2,6 +2,10 @@ package backend.ms_security.auth.infrastructure.persistence;
 
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.SessionRepository;
+import backend.ms_security.shared.infrastructure.persistence.ReferenceBatchReader;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -11,14 +15,16 @@ import java.util.Optional;
 class SessionPersistenceAdapter implements SessionRepository {
 
     private final SessionMongoRepository repository;
+    private final ReferenceBatchReader reader;
 
-    SessionPersistenceAdapter(SessionMongoRepository repository) {
+    SessionPersistenceAdapter(SessionMongoRepository repository, ReferenceBatchReader reader) {
         this.repository = repository;
+        this.reader = reader;
     }
 
     @Override
     public List<Session> findAll() {
-        return repository.findAll();
+        return reader.find(new Query(), Session.class); // R-1: en bloque
     }
 
     @Override
@@ -33,7 +39,7 @@ class SessionPersistenceAdapter implements SessionRepository {
 
     @Override
     public List<Session> findByUserId(String userId) {
-        return repository.findByUserId(userId);
+        return reader.find(new Query(Criteria.where("user.$id").is(new ObjectId(userId))), Session.class); // R-1: en bloque
     }
 
     @Override

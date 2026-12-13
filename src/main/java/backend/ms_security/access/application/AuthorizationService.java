@@ -5,12 +5,10 @@ import backend.ms_security.access.application.port.out.RolePermissionRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
-import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
 import backend.ms_security.auth.domain.Session;
-import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Regla de acceso por ruta (ADR-007, ADR-014): decide si el usuario del token puede usar MÉTODO + URL.
@@ -32,7 +31,6 @@ public class AuthorizationService {
 
     private final PermissionRepository thePermissionRepository;
 
-    private final UserRepository theUserRepository;
 
     private final RolePermissionRepository theRolePermissionRepository;
 
@@ -41,13 +39,11 @@ public class AuthorizationService {
 
     public AuthorizationService(TokenVerifier tokenVerifier,
             PermissionRepository thePermissionRepository,
-            UserRepository theUserRepository,
             RolePermissionRepository theRolePermissionRepository,
             UserRoleRepository theUserRoleRepository,
             SessionRepository sessionRepository) {
         this.tokenVerifier = tokenVerifier;
         this.thePermissionRepository = thePermissionRepository;
-        this.theUserRepository = theUserRepository;
         this.theRolePermissionRepository = theRolePermissionRepository;
         this.theUserRoleRepository = theUserRoleRepository;
         this.sessionRepository = sessionRepository;
@@ -78,18 +74,13 @@ public class AuthorizationService {
         Permission thePermission = this.thePermissionRepository.findByUrlAndMethod(url, method).orElse(null);
         List<UserRole> roles = this.theUserRoleRepository.findByUserId(theUser.getId());
         List<String> roleNames = this.getRoleNames(roles);
+        List<String> roleIds = roles.stream().map(UserRole::getRole).filter(Objects::nonNull).map(Role::getId).toList();
 
-        for (UserRole actual : roles) {
-            Role theRole = actual.getRole();
-
-            if (theRole != null && thePermission != null) {
-                RolePermission theRolePermission = this.theRolePermissionRepository
-                        .findByRoleIdAndPermissionId(theRole.getId(), thePermission.getId()).orElse(null);
-                if (theRolePermission != null) {
-                    log.debug("Permiso concedido");
-                    return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames, session.getId(), null);
-                }
-            }
+        // R-1 (ADR-023): una sola consulta para todos los roles, en vez de una (con sus referencias) por rol.
+        if (thePermission != null
+                && this.theRolePermissionRepository.existsByRoleIdsAndPermissionId(roleIds, thePermission.getId())) {
+            log.debug("Permiso concedido");
+            return new AuthorizationDecision(ValidationResult.SUCCESS, theUser, roleNames, session.getId(), null);
         }
 
         log.debug("El usuario no posee el permiso requerido");
@@ -129,7 +120,7 @@ public class AuthorizationService {
     }
 
     /**
-     * Usuario del token, leído de la base para traer sus relaciones, y su sesión. null si no hay token, si es inválido,
+     * Usuario del token, leído de la base junto con su sesión (ADR-023), y su sesión. null si no hay token, si es inválido,
      * si el usuario ya no existe o si el token no corresponde a una sesión viva (ADR-014, S-3): la sesión del sid debe
      * existir, estar activa (2FA superado, sin logout) y guardar este mismo token. S-8: nunca se registra el token.
      */
@@ -142,8 +133,10 @@ public class AuthorizationService {
         if (session == null) {
             return null;
         }
-        User user = this.theUserRepository.findById(theUserFromToken.getId()).orElse(null);
-        if (user == null) {
+        // R-1 (ADR-023): el usuario llega leído de la base con la sesión (su @DBRef); no se vuelve a leer. Si ya no
+        // existe la referencia queda en null; si no es el del token, la sesión no le pertenece.
+        User user = session.getUser();
+        if (user == null || !Objects.equals(user.getId(), theUserFromToken.getId())) {
             return null;
         }
         log.debug("Token válido con sesión activa");

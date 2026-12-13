@@ -2,6 +2,11 @@ package backend.ms_security.access.infrastructure.persistence;
 
 import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.application.port.out.RolePermissionRepository;
+import backend.ms_security.shared.infrastructure.persistence.ReferenceBatchReader;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -11,9 +16,14 @@ import java.util.Optional;
 class RolePermissionPersistenceAdapter implements RolePermissionRepository {
 
     private final RolePermissionMongoRepository repository;
+    private final ReferenceBatchReader reader;
+    private final MongoOperations mongo;
 
-    RolePermissionPersistenceAdapter(RolePermissionMongoRepository repository) {
+    RolePermissionPersistenceAdapter(RolePermissionMongoRepository repository, ReferenceBatchReader reader,
+            MongoOperations mongo) {
         this.repository = repository;
+        this.reader = reader;
+        this.mongo = mongo;
     }
 
     @Override
@@ -23,17 +33,27 @@ class RolePermissionPersistenceAdapter implements RolePermissionRepository {
 
     @Override
     public List<RolePermission> findByRoleId(String roleId) {
-        return repository.getPermissionsByRole(roleId);
+        return reader.find(new Query(Criteria.where("role.$id").is(new ObjectId(roleId))), RolePermission.class); // R-1: en bloque
     }
 
     @Override
     public List<RolePermission> findByPermissionId(String permissionId) {
-        return repository.getRolesByPermission(permissionId);
+        return reader.find(new Query(Criteria.where("permission.$id").is(new ObjectId(permissionId))), RolePermission.class); // R-1: en bloque
     }
 
     @Override
     public Optional<RolePermission> findByRoleIdAndPermissionId(String roleId, String permissionId) {
         return Optional.ofNullable(repository.getRolePermission(roleId, permissionId));
+    }
+
+    /** R-1: una sola consulta de existencia, sin cargar documentos ni sus referencias. */
+    @Override
+    public boolean existsByRoleIdsAndPermissionId(List<String> roleIds, String permissionId) {
+        if (roleIds == null || roleIds.isEmpty() || permissionId == null) return false;
+        List<ObjectId> roles = roleIds.stream().filter(ObjectId::isValid).map(ObjectId::new).toList();
+        if (roles.isEmpty() || !ObjectId.isValid(permissionId)) return false;
+        return mongo.exists(new Query(Criteria.where("role.$id").in(roles)
+                .and("permission.$id").is(new ObjectId(permissionId))), "rolePermission");
     }
 
     @Override
