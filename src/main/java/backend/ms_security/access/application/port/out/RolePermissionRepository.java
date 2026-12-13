@@ -18,6 +18,9 @@ public interface RolePermissionRepository {
 
     Optional<RolePermission> findByRoleIdAndPermissionId(String roleId, String permissionId);
 
+    /** Si alguno de los roles tiene el permiso (R-1: una sola consulta). */
+    boolean existsByRoleIdsAndPermissionId(List<String> roleIds, String permissionId);
+
     RolePermission save(RolePermission rolePermission);
 
     void delete(RolePermission rolePermission);

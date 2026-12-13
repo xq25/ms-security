@@ -2,7 +2,6 @@ package backend.ms_security.access.application;
 
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.domain.Role;
-import backend.ms_security.access.domain.RolePermission;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.PermissionRepository;
 import backend.ms_security.access.application.port.out.RolePermissionRepository;
@@ -12,7 +11,6 @@ import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.support.LogCapture;
 import backend.ms_security.user.domain.User;
-import backend.ms_security.user.application.port.out.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,6 +25,7 @@ import java.util.Date;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -41,7 +40,6 @@ class AuthorizationServiceTest {
 
     @Mock private TokenVerifier tokenVerifier;
     @Mock private PermissionRepository permissionRepository;
-    @Mock private UserRepository userRepository;
     @Mock private RolePermissionRepository rolePermissionRepository;
     @Mock private UserRoleRepository userRoleRepository;
     @Mock private SessionRepository sessionRepository;
@@ -62,7 +60,6 @@ class AuthorizationServiceTest {
 
     private void tokenValido() {
         tokenConSesion(activeSession(TOKEN));
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
     }
 
     /** Token con firma válida, del usuario de prueba y con sid "s-1"; la sesión guardada es la que se pasa. */
@@ -82,7 +79,7 @@ class AuthorizationServiceTest {
         tokenValido();
         when(permissionRepository.findByUrlAndMethod("/api/patients/?", "GET")).thenReturn(Optional.ofNullable(permission));
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
-        when(rolePermissionRepository.findByRoleIdAndPermissionId("r-patient", "p-1")).thenReturn(Optional.ofNullable(new RolePermission()));
+        when(rolePermissionRepository.existsByRoleIdsAndPermissionId(List.of("r-patient"), "p-1")).thenReturn(true);
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/patients/12", "GET");
 
@@ -101,13 +98,15 @@ class AuthorizationServiceTest {
                 new UserRole(user, doctorRole),
                 new UserRole(user, null) // DBRef roto: se ignora
         ));
-        when(rolePermissionRepository.findByRoleIdAndPermissionId(anyString(), anyString())).thenReturn(Optional.ofNullable(null));
+        when(rolePermissionRepository.existsByRoleIdsAndPermissionId(anyList(), anyString())).thenReturn(false);
 
         AuthorizationDecision decision = authorizationService.evaluate(TOKEN, "/api/users", "GET");
 
         assertEquals(ValidationResult.PERMISSION_DENIED, decision.getResult());
         assertEquals(USER_ID, decision.getUser().getId());
         assertEquals(List.of("Patient", "Doctor"), decision.getRoleNames());
+        // R-1: una sola consulta con todos los roles válidos (el DBRef roto no entra)
+        verify(rolePermissionRepository).existsByRoleIdsAndPermissionId(List.of("r-patient", "r-doctor"), "p-1");
     }
 
     @Test
@@ -203,7 +202,6 @@ class AuthorizationServiceTest {
             tokenConSesion(closed);
 
             assertNull(authorizationService.resolveUser(TOKEN));
-            verifyNoInteractions(userRepository);
         }
 
         @Test
@@ -240,7 +238,7 @@ class AuthorizationServiceTest {
             when(tokenVerifier.sessionIdFrom(TOKEN)).thenReturn(Optional.empty());
 
             assertNull(authorizationService.resolveUser(TOKEN));
-            verifyNoInteractions(sessionRepository, userRepository);
+            verifyNoInteractions(sessionRepository);
         }
 
         @Test
@@ -265,7 +263,6 @@ class AuthorizationServiceTest {
             Session reset = activeSession(TOKEN);
             reset.setScope(Session.PASSWORD_RESET_SCOPE);
             tokenConSesion(reset);
-            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         }
 
         @Test
@@ -316,10 +313,21 @@ class AuthorizationServiceTest {
     }
 
     @Test
-    @DisplayName("token vigente con sesión activa, pero de un usuario borrado: no hay usuario")
+    @DisplayName("token vigente con sesión activa, pero de un usuario borrado (la referencia de la sesión queda en null): no hay usuario")
     void usuarioBorrado() {
-        tokenConSesion(activeSession(TOKEN));
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+        Session orphan = activeSession(TOKEN);
+        orphan.setUser(null);
+        tokenConSesion(orphan);
+
+        assertNull(authorizationService.resolveUser(TOKEN));
+    }
+
+    @Test
+    @DisplayName("R-1: el usuario sale de la sesión, sin volver a leerlo; si la sesión es de otro usuario, no hay usuario")
+    void usuarioDeLaSesion() {
+        Session otherUsers = activeSession(TOKEN);
+        otherUsers.setUser(new User("665f1c2a9b1e8a3d4c5b6a72", "Otro", "otro@test.local", null));
+        tokenConSesion(otherUsers);
 
         assertNull(authorizationService.resolveUser(TOKEN));
     }

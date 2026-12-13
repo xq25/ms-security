@@ -59,6 +59,8 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
 | P-1 | Los datos que ya existen en Atlas se siguen leyendo | Listar y consultar usuarios, roles, permisos, rolePermission, userRole, perfiles y sesiones creados antes del refactor | Se leen sin errores y con todos sus campos (incluidas las referencias `@DBRef`) | #18, #21 | OK (2026-12-12), [evidencia](pruebas/persistencia-errores.md). `/api/sessions` sin permisos en Atlas (fase 6); lentitud: R-1 |
+| P-2 | Las listas con referencias responden rápido (R-1) | Como admin, `GET /api/role-permission/role/{admin}` y `GET /api/user-role/role/{admin}`; en el front, las pantallas de permisos de un rol y de usuarios de un rol | Responden en pocos segundos (antes 34 s y 4 s) y muestran lo mismo que antes | `fix/r1-rendimiento` | OK por la API en local (2026-12-13): 12 y 11 consultas, 1,7 s y 1,5 s, respuestas idénticas; falta desde el front |
+| P-3 | La autorización decide igual (R-1) | `permissions-validation` y `authorize` con un usuario de varios roles, con un permiso que tiene y con uno que no | Concedido y denegado como antes, con los mismos roles | `fix/r1-rendimiento` | OK por la API en local (2026-12-13), respuestas idénticas; falta `authorize` desde ms-clasificator |
 
 ## Fotos
 
