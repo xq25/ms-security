@@ -32,6 +32,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [018](ADR-018-correo-unico-y-normalizado.md) | Correo único y normalizado (B-6) | Aceptado | Usuarios / Persistencia |
 | [019](ADR-019-validacion-de-datos-de-entrada.md) | Validación de los datos de entrada (B-7) | Aceptado | API / Usuarios |
 | [020](ADR-020-un-perfil-por-usuario.md) | Un perfil por usuario (B-8) | Aceptado | Usuarios / Persistencia |
+| [021](ADR-021-dueno-de-las-fotos.md) | Dueño de las fotos (P-7, B-5, B-9, B-10) | Aceptado | Usuarios / Seguridad |
 
 ## Plantilla
 

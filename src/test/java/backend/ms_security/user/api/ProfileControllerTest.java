@@ -2,6 +2,7 @@ package backend.ms_security.user.api;
 
 import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.user.application.port.out.UserRepository;
+import backend.ms_security.user.application.PhotoService;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
@@ -44,7 +45,8 @@ class ProfileControllerTest {
         userRepository = mock(UserRepository.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new ProfileController(new ProfileService(profileRepository,
                 userRepository,
-                TestCurrentActor.admin().policy())))
+                TestCurrentActor.admin().policy(),
+                mock(PhotoService.class))))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

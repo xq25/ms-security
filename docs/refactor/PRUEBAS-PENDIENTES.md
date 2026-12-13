@@ -65,6 +65,11 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 | # | Prueba | Cómo | Resultado esperado | Origen | Estado |
 |---|---|---|---|---|---|
 | F-1 | Subir y borrar una foto | `POST /api/photos/upload` → abrir la URL devuelta → `DELETE /api/photos/delete?url=…` | La foto se guarda en el volumen de Docker, se sirve por su URL y se borra | #22 | OK (2026-12-12) en local ([fotos](pruebas/fotos.md)) y en el volumen de Docker ([evidencia](pruebas/servicios-externos.md)). B-10 |
+| F-2 | Dueño en el nombre (B-10) | Subir una foto sin guardarla en el perfil; borrarla con el mismo usuario; intentar borrarla con otro | El nombre es `{id}_{uuid}.png`; su dueño la borra (200); otro usuario recibe 404 | `fix/b9-b10-fotos` | OK por la API en local (2026-12-13) |
+| F-3 | Borrar limpia el perfil (B-9) | Guardar una foto en el perfil y borrarla con `DELETE /api/photos/delete` | El perfil queda con `photo` vacío; la URL da 404 | `fix/b9-b10-fotos` | OK por la API en local (2026-12-13) |
+| F-4 | Foto de otro en el perfil (P-7) | `PUT /api/profiles/{su id}` con la URL de una foto subida por otro usuario | 400 "La foto no pertenece a este usuario"; el perfil no cambia | `fix/b9-b10-fotos` | OK por la API en local (2026-12-13); además, borrar la foto del otro sigue en 404 |
+| F-5 | Cambiar la foto borra la anterior | Desde el front, guardar una foto y luego cambiarla por otra | Solo queda en disco la nueva | `fix/b9-b10-fotos` | OK por la API en local (2026-12-13): cambiar y quitar borran la anterior; falta desde el front |
+| F-6 | Archivos inválidos (B-5) | Subir un archivo vacío, un `.txt` y un `.svg` | 400 `ApiResponse`: "El archivo no puede estar vacio", "Solo se permiten archivos de imagen", "Solo se permiten imágenes PNG, JPG, GIF o WEBP" | `fix/b9-b10-fotos` | OK por la API en local (2026-12-13) |
 
 ## ms-clasificator
 

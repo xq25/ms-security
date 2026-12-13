@@ -34,7 +34,7 @@ El `SecurityInterceptor` valida solo rol + método + ruta. Ningún servicio comp
 - **Mensajes del 404:** `"Usuario no encontrado"`, `"Perfil no encontrado"`, `"Perfil no encontrado para ese usuario"` (los mismos de un id inexistente) y `"Foto no encontrada"`. Los listados (`GET /api/users`, `GET /api/profiles`) responden 404 a un no administrador.
 - **`GET /api/users/email/{email}`** sigue la misma regla que `GET /api/users/{id}`: dueño o administrador.
 - **Fotos:** "la foto propia" es la que está en el perfil del usuario que pide. Un perfil sin usuario (DBRef roto) solo lo ve un administrador.
-- **Pendiente (P-7):** `PUT /api/profiles/{id}` acepta cualquier URL en `photo`, así que alguien puede apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién sube cada foto; se deja para la fase 7.
+- **Pendiente (P-7):** `PUT /api/profiles/{id}` acepta cualquier URL en `photo`, así que alguien puede apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién sube cada foto; se deja para la fase 7. **Corregido** en [ADR-021](ADR-021-dueno-de-las-fotos.md): el dueño va en el nombre del archivo.
 
 ## Alternativas consideradas
 - **`403` para recursos ajenos.** Se descarta: confirma que el recurso existe.
