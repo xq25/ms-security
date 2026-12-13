@@ -46,7 +46,8 @@
 - El servicio **no arranca** si falta alguno.
 
 ### 5. Roles por defecto por nombre (D-7)
-- `default.role.patient = patient` y `default.role.doctor = doctor` (antes ObjectIds). Se resuelven por nombre al arrancar.
+- `default.role.patient = patient` y `default.role.doctor = doctor` (antes ObjectIds); son también el valor por defecto en el código, así que la propiedad puede faltar. Se buscan por nombre en cada uso (`DefaultRoles`).
+- Al arrancar, `DefaultRoles` comprueba los cinco roles del sistema y los dos por defecto; si falta alguno, el servicio no arranca y dice cuál falta y que se corra `docker/init/mongo-init.js`.
 - `assign-role/{doctor|patient}` de ms-clasificator ya usa la clave, así que no cambia.
 - El registro público asigna siempre `patient`; el cliente no elige rol ([ADR-014](ADR-014-autenticacion-y-sesiones.md)).
 

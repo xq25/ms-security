@@ -14,6 +14,8 @@ public interface RoleRepository {
 
     Optional<Role> findById(String id);
 
+    Optional<Role> findByName(String name);
+
     Role save(Role role);
 
     void delete(Role role);

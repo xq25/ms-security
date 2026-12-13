@@ -1,7 +1,8 @@
 package backend.ms_security.auth.application;
 
 import backend.ms_security.access.application.UserRoleService;
-import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.DefaultRoles;
+import backend.ms_security.access.domain.Role;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.domain.exception.DomainException;
@@ -13,7 +14,6 @@ import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Registro público: usuario, rol por defecto, perfil vacío, sesión y correo de bienvenida. */
@@ -23,7 +23,7 @@ public class RegisterUser {
     private static final Logger log = LoggerFactory.getLogger(RegisterUser.class);
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final DefaultRoles defaultRoles;
     private final UserService userService;
     private final UserRoleService userRoleService;
     private final ProfileService profileService;
@@ -31,24 +31,21 @@ public class RegisterUser {
     private final NotificationSender notificationSender;
 
     // Rol que recibe todo usuario registrado por la ruta pública: lo decide el servidor, nunca el cliente (ADR-014, S-1).
-    private final String defaultPatientRoleId;
 
     public RegisterUser(UserRepository userRepository,
-            RoleRepository roleRepository,
+            DefaultRoles defaultRoles,
             UserService userService,
             UserRoleService userRoleService,
             ProfileService profileService,
             SessionStarter sessionStarter,
-            NotificationSender notificationSender,
-            @Value("${default.role.patient}") String defaultPatientRoleId) {
+            NotificationSender notificationSender) {
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+        this.defaultRoles = defaultRoles;
         this.userService = userService;
         this.userRoleService = userRoleService;
         this.profileService = profileService;
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
-        this.defaultPatientRoleId = defaultPatientRoleId;
     }
 
     /**
@@ -61,9 +58,8 @@ public class RegisterUser {
         }
         boolean emailTaken = this.userRepository.findByEmail(newUser.getEmail()).isPresent();
 
-        if (this.roleRepository.findById(this.defaultPatientRoleId).isEmpty()) {
-            throw new InvalidRequestException("No se encontró el rol por defecto con ID: " + this.defaultPatientRoleId);
-        }
+        Role patientRole = this.defaultRoles.find(DefaultRoles.PATIENT_KEY).orElseThrow(() -> new InvalidRequestException(
+                "No se encontró el rol por defecto: " + this.defaultRoles.nameOf(DefaultRoles.PATIENT_KEY)));
         if (emailTaken) {
             throw new InvalidRequestException("El correo ya está registrado");
         }
@@ -71,7 +67,7 @@ public class RegisterUser {
         User user = this.userService.create(newUser);
 
         try {
-            this.userRoleService.addUserRole(user.getId(), this.defaultPatientRoleId);
+            this.userRoleService.addUserRole(user.getId(), patientRole.getId());
         } catch (DomainException e) {
             // El usuario queda creado (comportamiento actual).
             throw new InvalidRequestException("Usuario registrado pero no se pudo asignar el rol por defecto: " + e.getMessage());

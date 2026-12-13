@@ -1,6 +1,8 @@
 package backend.ms_security.integration.application;
 
+import backend.ms_security.access.application.DefaultRoles;
 import backend.ms_security.access.application.UserRoleService;
+import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.domain.exception.NotFoundException;
@@ -30,7 +32,10 @@ class InternalServiceTest {
 
     private static final String PATIENT_ROLE_ID = "6a0b6a301041bc61dc39cbf5";
     private static final String DOCTOR_ROLE_ID = "6a0b69f11041bc61dc39cbf4";
+    private final Role patientRole = new Role(PATIENT_ROLE_ID, "patient", "");
+    private final Role doctorRole = new Role(DOCTOR_ROLE_ID, "doctor", "");
 
+    @Mock private RoleRepository roleRepository;
     @Mock private UserRepository userRepository;
     @Mock private UserRoleService userRoleService;
     private InternalService internalService;
@@ -39,7 +44,7 @@ class InternalServiceTest {
 
     @BeforeEach
     void setUp() {
-        internalService = new InternalService(PATIENT_ROLE_ID, DOCTOR_ROLE_ID, userRepository, userRoleService);
+        internalService = new InternalService(new DefaultRoles(roleRepository, "patient", "doctor"), userRepository, userRoleService);
     }
 
     @Nested
@@ -47,10 +52,12 @@ class InternalServiceTest {
     class AssignDefaultRole {
 
         @Test
-        @DisplayName("\"doctor\" y \"patient\" se resuelven al ObjectId de la configuración (sin distinguir mayúsculas)")
+        @DisplayName("ADR-010 §5: \"doctor\" y \"patient\" se resuelven por nombre (sin distinguir mayúsculas) a su id")
         void resuelveClaves() {
             when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
-            UserRole assigned = new UserRole(user, new Role(DOCTOR_ROLE_ID, "Doctor", ""));
+            when(roleRepository.findByName("doctor")).thenReturn(Optional.of(doctorRole));
+            when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+            UserRole assigned = new UserRole(user, doctorRole);
             when(userRoleService.addUserRole("u-1", DOCTOR_ROLE_ID)).thenReturn(assigned);
             when(userRoleService.addUserRole("u-1", PATIENT_ROLE_ID)).thenReturn(assigned);
 
@@ -64,6 +71,16 @@ class InternalServiceTest {
             when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
 
             assertInvalidRequest("Rol no permitido", () -> internalService.assignDefaultRole("u-1", "admin"));
+            verifyNoInteractions(userRoleService, roleRepository);
+        }
+
+        @Test
+        @DisplayName("si el rol por defecto no está en la base: 400 \"Rol no permitido\"")
+        void rolAusente() {
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(roleRepository.findByName("doctor")).thenReturn(Optional.empty());
+
+            assertInvalidRequest("Rol no permitido", () -> internalService.assignDefaultRole("u-1", "doctor"));
             verifyNoInteractions(userRoleService);
         }
 
@@ -80,6 +97,7 @@ class InternalServiceTest {
         @DisplayName("si el rol ya estaba asignado: 400 con el mensaje de UserRoleService (no el 404 de B-4)")
         void yaAsignado() {
             when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(roleRepository.findByName("doctor")).thenReturn(Optional.of(doctorRole));
             when(userRoleService.addUserRole(anyString(), anyString()))
                     .thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
 

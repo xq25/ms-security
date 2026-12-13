@@ -106,15 +106,35 @@ class RoleControllerTest {
     }
 
     @Test
-    @DisplayName("DELETE /api/roles/{id} → 200 sin data")
+    @DisplayName("DELETE /api/roles/{id} → 200 sin data (rol propio)")
     void borrar() throws Exception {
-        when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
-        mockMvc.perform(delete("/api/roles/r-1"))
+        Role auditor = new Role("r-2", "auditor", "");
+        when(roleRepository.findById("r-2")).thenReturn(Optional.of(auditor));
+        mockMvc.perform(delete("/api/roles/r-2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Rol eliminado correctamente"))
                 .andExpect(jsonPath("$.data").doesNotExist());
-        verify(roleRepository).delete(role);
+        verify(roleRepository).delete(auditor);
+    }
+
+    @Test
+    @DisplayName("S-15: DELETE de un rol del sistema → 409")
+    void borrarRolDelSistema() throws Exception {
+        when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
+        mockMvc.perform(delete("/api/roles/r-1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Los roles del sistema no se pueden renombrar ni borrar"));
+        verify(roleRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/roles con espacios → 400")
+    void crearNombreInvalido() throws Exception {
+        mockMvc.perform(post("/api/roles").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Médico Jefe\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

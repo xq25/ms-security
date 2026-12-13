@@ -13,7 +13,7 @@
 ## Decisión
 1. **`db_security` no se toca** durante el refactor: solo se lee (exportar, comparar).
 2. **`ms-security-refactor`**, en el mismo cluster: copia de `db_security` con los mismos ids (todas las colecciones; `session` se copió después, para probar la lectura de sesiones viejas). Es la base del trabajo diario, de las pruebas manuales y del script de la fase 6. ms-clasificator sigue ligado a los mismos usuarios sin cambios.
-3. **`ms-security-vacia`**, creada solo con el script de inicialización (fase 6), para comprobar el criterio "base nueva levantada solo con el script". Se puede borrar después.
+3. **No hay una tercera base** (revisado el 2026-12-13). `ms-security-refactor` es la base nueva del refactor. El criterio "base nueva levantada solo con el script" (fase 6) se prueba en una base temporal que se borra al terminar la prueba.
 4. La copia se hace con `mongosh` documento por documento (sin herramientas nuevas). Las referencias `@DBRef` no guardan el nombre de la base, así que apuntan a la copia.
 5. **Datos de prueba** (usuarios `prueba-…@example.com`, roles asignados a mano) solo en `ms-security-refactor`. Sus contraseñas y tokens no se versionan.
 6. Cambiar de base es configuración: `spring.mongodb.database` en local y `MONGO_DATABASE` en el `.env` de Docker ([INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-5).

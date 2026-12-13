@@ -1,6 +1,8 @@
 package backend.ms_security.integration.application;
 
+import backend.ms_security.access.application.DefaultRoles;
 import backend.ms_security.access.application.UserRoleService;
+import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.domain.exception.DomainException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
@@ -8,10 +10,8 @@ import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -22,20 +22,16 @@ public class InternalService {
 
     private static final Logger log = LoggerFactory.getLogger(InternalService.class);
 
-    private final String defaultPatientRoleId;
-
-    private final String defaultDoctorRoleId;
+    private final DefaultRoles defaultRoles;
 
     private final UserRepository userRepository;
 
     private final UserRoleService userRoleService;
 
-    public InternalService(@Value("${default.role.patient}") String defaultPatientRoleId,
-            @Value("${default.role.doctor}") String defaultDoctorRoleId,
+    public InternalService(DefaultRoles defaultRoles,
             UserRepository userRepository,
             UserRoleService userRoleService) {
-        this.defaultPatientRoleId = defaultPatientRoleId;
-        this.defaultDoctorRoleId = defaultDoctorRoleId;
+        this.defaultRoles = defaultRoles;
         this.userRepository = userRepository;
         this.userRoleService = userRoleService;
     }
@@ -63,28 +59,17 @@ public class InternalService {
             throw new InvalidRequestException("Usuario no encontrado");
         }
 
-        String roleId = this.resolveRoleId(roleKey);
-        if (roleId == null) {
-            throw new InvalidRequestException("Rol no permitido");
-        }
+        Role role = this.defaultRoles.find(roleKey).orElseThrow(() -> new InvalidRequestException("Rol no permitido"));
         log.debug("Validaciones exitosas");
 
         try {
-            return this.userRoleService.addUserRole(userId, roleId);
+            return this.userRoleService.addUserRole(userId, role.getId());
         } catch (DomainException e) {
             // Por ejemplo B-4 ("ya tiene asignado este rol"), que en UserRoleService es NotFoundException (404).
             throw new InvalidRequestException(e.getMessage());
         }
     }
 
-    // Si se agregan más roles por defecto, se cargan desde las propiedades y se agregan aquí.
-    private String resolveRoleId(String roleKey) {
-        Map<String, String> allowedRoles = Map.of(
-                "doctor", this.defaultDoctorRoleId,
-                "patient", this.defaultPatientRoleId
-        );
-        return allowedRoles.get(roleKey.toLowerCase());
-    }
 
     /** Nombre del usuario, o null si no existe. */
     public String getUserNameById(String userId) {
