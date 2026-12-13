@@ -4,7 +4,6 @@ import backend.ms_security.support.TestCurrentActor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,7 +17,7 @@ class OwnershipPolicyTest {
     @Test
     @DisplayName("el dueño pasa; otro usuario no")
     void dueno() {
-        actor.as("u-1", "Patient", "Doctor");
+        actor.as("u-1", "patient", "doctor");
 
         assertTrue(policy.allows("u-1"));
         assertFalse(policy.allows("u-2"));
@@ -28,10 +27,10 @@ class OwnershipPolicyTest {
     }
 
     @ParameterizedTest(name = "\"{0}\" es administrador")
-    @ValueSource(strings = {"admin", "Admin", "Security Admin", "security-admin", "SECURITY  ADMIN"})
-    @DisplayName("admin y Security Admin (antes y después del script de la fase 6) son administradores")
+    @ValueSource(strings = {"admin", "security-admin"})
+    @DisplayName("admin y security-admin son administradores")
     void administradores(String role) {
-        actor.as("u-1", "Patient", role);
+        actor.as("u-1", "patient", role);
 
         assertTrue(policy.isAdmin());
         assertTrue(policy.allows("u-2"));
@@ -39,8 +38,8 @@ class OwnershipPolicyTest {
     }
 
     @ParameterizedTest(name = "\"{0}\" no es administrador")
-    @ValueSource(strings = {"Doctor", "Patient", "administrador", "catalog-admin"})
-    @DisplayName("ningún otro rol es administrador (tampoco el de catálogos, ADR-008)")
+    @ValueSource(strings = {"doctor", "patient", "administrador", "catalog-admin", "Admin", "Security Admin", " admin "})
+    @DisplayName("ningún otro rol es administrador: tampoco el de catálogos (ADR-008) ni otra escritura del nombre (ADR-010)")
     void noAdministradores(String role) {
         actor.as("u-1", role);
 
@@ -56,12 +55,5 @@ class OwnershipPolicyTest {
         assertFalse(policy.allows("u-1"));
         assertFalse(policy.isAdmin());
         assertTrue(policy.actorId().isEmpty());
-    }
-
-    @ParameterizedTest(name = "{0} -> {1}")
-    @CsvSource({"Security Admin, security-admin", " admin , admin", "Patient, patient"})
-    @DisplayName("normalize: minúsculas y espacios a guiones")
-    void normaliza(String raw, String expected) {
-        assertEquals(expected, OwnershipPolicy.normalize(raw));
     }
 }

@@ -89,12 +89,12 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("el listado es solo para administradores; Security Admin también lo es")
+    @DisplayName("el listado es solo para administradores; security-admin también lo es")
     void listado() {
         actor.as("u-1", "Patient");
         assertNotFound("Perfil no encontrado", () -> profileService.find());
 
-        actor.as("u-1", "Security Admin");
+        actor.as("u-1", "security-admin");
         when(profileRepository.findAll()).thenReturn(List.of(profile()));
         assertEquals(1, profileService.find().size());
     }
