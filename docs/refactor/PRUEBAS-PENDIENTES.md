@@ -77,6 +77,8 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 |---|---|---|---|---|---|
 | C-1 | Rutas `getway` desde ms-clasificator | Flujos de ms-clasificator que usan `{userId}/exist`, `user/email/{email}`, `user-exist/email/{email}`, `assign-role/{doctor,patient}`, `get-name` y `get-email` | Mismas respuestas que antes. Sin `secretKey` o con una incorrecta: 401 | #17, #24 | OK (2026-12-12), en Docker por nginx. [evidencia](pruebas/clasificator.md) |
 | C-2 | Borrar un usuario con relación clínica | `DELETE /api/users/{id}` de un doctor o paciente con relación en ms-clasificator, y de uno sin relación | Con relación: 409 "No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema". Sin relación: se borra con su perfil y roles. Con ms-clasificator detenido: ver X-5 | #22, `fix/servicios-externos-503` | OK (2026-12-12): 409 con relación, se borra sin ella; quedan sus sesiones (B-11). X-5 aparte. [evidencia](pruebas/clasificator.md) |
+| C-3 | Borrar un usuario con todo lo suyo (B-11) | Usuario sin relación clínica, con sesiones, perfil con foto y una foto suelta; `DELETE /api/users/{id}` | 200; en la base no quedan su usuario, perfil, roles ni sesiones; en el disco no quedan sus fotos | `fix/b11-borrar-usuario` | OK por la API en local (2026-12-13), con un ms-clasificator simulado que responde "sin relación"; su token viejo da 401 |
+| C-4 | Borrar un perfil con foto | `DELETE /api/profiles/{id}` de un perfil con foto | 200; la foto ya no está en el disco | `fix/b11-borrar-usuario` | OK por la API en local (2026-12-13) |
 
 ## Servicios externos no disponibles
 

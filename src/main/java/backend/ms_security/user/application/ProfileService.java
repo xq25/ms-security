@@ -115,8 +115,11 @@ public class ProfileService {
         return actual;
     }
 
+    /** Borra el perfil y su foto del almacenamiento, si no es de otro usuario (ADR-022). */
     public void delete(String id) {
-        this.theProfileRepository.delete(this.findById(id));
+        Profile profile = this.findById(id);
+        this.theProfileRepository.delete(profile);
+        this.photoService.discardReplaced(profile.getPhoto(), profile.getUser() == null ? null : profile.getUser().getId());
     }
 
     // Dueño del perfil o administrador. Un perfil sin usuario (DBRef roto) solo lo ve un administrador.

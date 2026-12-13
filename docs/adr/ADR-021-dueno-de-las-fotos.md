@@ -33,4 +33,4 @@
 - La forma de las respuestas no cambia (`{url}`, `{message}`); solo el nombre del archivo y el 400 de B-5.
 - El front no cambia: "Quitar foto" borra el archivo y luego guarda el perfil vacío; con el punto 5, cambiar la foto ya no deja la anterior en disco.
 - Las fotos anteriores siguen funcionando: se reconocen por estar en el perfil del dueño.
-- Pendiente: borrar un usuario o su perfil no borra su foto del disco.
+- Borrar un usuario o su perfil también borra sus fotos: [ADR-022](ADR-022-borrar-un-usuario-con-todo-lo-suyo.md).

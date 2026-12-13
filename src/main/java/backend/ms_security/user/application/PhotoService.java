@@ -87,6 +87,19 @@ public class PhotoService {
         }
     }
 
+    /**
+     * Borra del almacenamiento todas las fotos de un usuario que se va a borrar (B-11): las que subió y la de su
+     * perfil si es anterior a ADR-021. Si falla, solo queda en el log: el usuario ya se borró.
+     */
+    void discardAllOf(String userId, String profilePhoto) {
+        try {
+            this.photoStorage.deleteOwnedBy(userId);
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron borrar las fotos del usuario: {}", e.getClass().getSimpleName());
+        }
+        this.discardReplaced(profilePhoto, userId);
+    }
+
     private void validateFile(PhotoUpload file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidRequestException("El archivo no puede estar vacio");
