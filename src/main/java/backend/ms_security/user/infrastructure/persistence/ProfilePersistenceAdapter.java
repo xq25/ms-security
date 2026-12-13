@@ -33,6 +33,11 @@ class ProfilePersistenceAdapter implements ProfileRepository {
         return Optional.ofNullable(repository.findProfileByUserID(userId));
     }
 
+    @Override
+    public List<Profile> findByPhoto(String photoUrl) {
+        return repository.findByPhoto(photoUrl);
+    }
+
     /**
      * El índice único sobre {@code user.$id} (ADR-020) es la última barrera: si dos peticiones crean el perfil
      * del mismo usuario a la vez, la segunda llega aquí y responde 409 como la comprobación previa.

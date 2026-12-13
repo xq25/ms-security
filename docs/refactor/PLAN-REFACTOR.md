@@ -172,7 +172,7 @@ src/main/java/backend/ms_security/
 | P-4 | El PUT de usuario vuelve a cifrar lo que recibe. La pantalla de perfil del front reenvía el hash en cada guardado (`profile.component.ts:95`, y también dentro del `user` del perfil, línea 165), así que guardar el perfil cambia la contraseña de inicio de sesión. Si llega `password: null` (edición de usuario del admin, `users/list.component.ts` modo 2) `convertSHA256(null)` probablemente falla. | `UserService.update` |
 | P-5 | El flujo "olvidé mi contraseña" guarda la contraseña nueva con el mismo `PUT /api/users/{id}` (`forgot-password.component.ts:191`). Al separar el cambio de contraseña, este flujo necesita la ruta nueva. | front |
 | P-6 | `DELETE /api/photos/delete?url=...` borra cualquier foto por URL, sin comprobar de quién es. | `PhotoController` |
-| P-7 | `PUT /api/profiles/{id}` acepta cualquier URL en `photo`; con la regla de P-6, un usuario podría apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién subió cada foto (fase 7). Hallado en la fase 4. | `ProfileService.update` |
+| P-7 | `PUT /api/profiles/{id}` acepta cualquier URL en `photo`; con la regla de P-6, un usuario podría apuntar su perfil a la foto de otro y borrarla. Cerrarlo exige registrar quién subió cada foto (fase 7). Hallado en la fase 4. **Corregido** con el dueño en el nombre del archivo ([ADR-021](../adr/ADR-021-dueno-de-las-fotos.md), `fix/b9-b10-fotos`). | `ProfileService.update` |
 
 **Solución acordada (2026-12-08, plan aprobado por el equipo para ejecutarse dentro de este refactor):**
 

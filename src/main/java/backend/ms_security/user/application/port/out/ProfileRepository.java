@@ -16,6 +16,9 @@ public interface ProfileRepository {
 
     Optional<Profile> findByUserId(String userId);
 
+    /** Los perfiles que usan esa foto (B-9). */
+    List<Profile> findByPhoto(String photoUrl);
+
     Profile save(Profile profile);
 
     void delete(Profile profile);

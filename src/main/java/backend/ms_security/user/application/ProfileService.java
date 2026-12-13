@@ -22,13 +22,16 @@ public class ProfileService {
     private final ProfileRepository theProfileRepository;
     private final UserRepository theUserRepository;
     private final OwnershipPolicy ownership;
+    private final PhotoService photoService;
 
     public ProfileService(ProfileRepository theProfileRepository,
             UserRepository theUserRepository,
-            OwnershipPolicy ownership) {
+            OwnershipPolicy ownership,
+            PhotoService photoService) {
         this.theProfileRepository = theProfileRepository;
         this.theUserRepository = theUserRepository;
         this.ownership = ownership;
+        this.photoService = photoService;
     }
 
     /** Solo administradores (ADR-008). */
@@ -88,11 +91,27 @@ public class ProfileService {
         return this.theProfileRepository.save(profile);
     }
 
+    /**
+     * Cambia teléfono y foto. La foto debe ser del dueño del perfil, salvo que quien edita sea administrador
+     * (ADR-021, P-7); la que deja de usar se borra del almacenamiento.
+     *
+     * @throws InvalidRequestException (400) si la foto es de otro usuario
+     */
     public Profile update(String id, Profile newProfile) {
         Profile actual = this.findById(id);
+        String ownerId = actual.getUser() == null ? null : actual.getUser().getId();
+        String oldPhoto = actual.getPhoto();
+        String newPhoto = newProfile.getPhoto();
+        boolean changesPhoto = newPhoto != null && !newPhoto.isBlank() && !newPhoto.equals(oldPhoto);
+        if (changesPhoto && !this.ownership.isAdmin() && !this.photoService.belongsTo(newPhoto, ownerId)) {
+            throw new InvalidRequestException("La foto no pertenece a este usuario");
+        }
         actual.setPhone(newProfile.getPhone());
-        actual.setPhoto(newProfile.getPhoto());
+        actual.setPhoto(newPhoto);
         this.theProfileRepository.save(actual);
+        if (oldPhoto != null && !oldPhoto.equals(newPhoto)) {
+            this.photoService.discardReplaced(oldPhoto, ownerId);
+        }
         return actual;
     }
 

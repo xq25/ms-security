@@ -32,6 +32,7 @@ class ProfileServiceTest {
 
     @Mock private ProfileRepository profileRepository;
     @Mock private UserRepository userRepository;
+    @Mock private PhotoService photoService;
     // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
     private final TestCurrentActor actor = TestCurrentActor.admin();
     @Spy  private OwnershipPolicy ownership = actor.policy();
@@ -186,7 +187,7 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("update solo cambia teléfono y foto; ignora el usuario del cuerpo")
+    @DisplayName("update solo cambia teléfono y foto; ignora el usuario del cuerpo; descarta la foto anterior (ADR-021)")
     void updateTelefonoYFoto() {
         Profile actual = profile();
         when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
@@ -199,6 +200,53 @@ class ProfileServiceTest {
         assertEquals("http://x/photos/b.png", response.getPhoto());
         assertEquals("u-1", response.getUser().getId());
         verify(profileRepository).save(actual);
+        verify(photoService).discardReplaced("http://x/photos/a.png", "u-1");
+    }
+
+    @Test
+    @DisplayName("P-7 corregido: el dueño no puede poner en su perfil una foto que no subió: 400 y no cambia nada")
+    void updateFotoAjena() {
+        Profile actual = profile();
+        when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
+        when(photoService.belongsTo("http://x/photos/de-luis.png", "u-1")).thenReturn(false);
+        actor.as("u-1", "Patient");
+
+        assertInvalidRequest("La foto no pertenece a este usuario",
+                () -> profileService.update("pr-1", new Profile(null, "999", "http://x/photos/de-luis.png")));
+        assertEquals("3001234567", actual.getPhone());
+        assertEquals("http://x/photos/a.png", actual.getPhoto());
+        verify(profileRepository, never()).save(any());
+        verify(photoService, never()).discardReplaced(any(), any());
+    }
+
+    @Test
+    @DisplayName("ADR-021: el dueño pone una foto que subió; la anterior se descarta")
+    void updateFotoPropia() {
+        Profile actual = profile();
+        when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
+        when(photoService.belongsTo("http://x/photos/u-1_nueva.png", "u-1")).thenReturn(true);
+        actor.as("u-1", "Patient");
+
+        profileService.update("pr-1", new Profile(null, "300", "http://x/photos/u-1_nueva.png"));
+
+        assertEquals("http://x/photos/u-1_nueva.png", actual.getPhoto());
+        verify(photoService).discardReplaced("http://x/photos/a.png", "u-1");
+    }
+
+    @Test
+    @DisplayName("ADR-021: quitar la foto (vacía) o dejar la misma no consulta el dueño; solo al quitarla se descarta la anterior")
+    void updateQuitarOMismaFoto() {
+        Profile actual = profile();
+        when(profileRepository.findById("pr-1")).thenReturn(Optional.of(actual));
+        actor.as("u-1", "Patient");
+
+        profileService.update("pr-1", new Profile(null, "300", "http://x/photos/a.png"));
+        verify(photoService, never()).discardReplaced(any(), any());
+
+        profileService.update("pr-1", new Profile(null, "300", ""));
+        assertEquals("", actual.getPhoto());
+        verify(photoService).discardReplaced("http://x/photos/a.png", "u-1");
+        verify(photoService, never()).belongsTo(any(), any());
     }
 
     @Test
