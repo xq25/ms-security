@@ -69,6 +69,13 @@ class RegisterUserTest {
     }
 
     @Test
+    @DisplayName("ADR-019: sin los datos del usuario ({\"user\"} ausente) responde 400; antes, 500")
+    void sinUsuario() {
+        assertInvalidRequest("Faltan los datos del usuario", () -> registerUser.register(null));
+        verifyNoInteractions(userService, userRepository);
+    }
+
+    @Test
     @DisplayName("crea usuario, rol, perfil y sesión activa, envía la bienvenida y devuelve la sesión")
     void registroCorrecto() {
         Session session = stubSuccessfulRegister();

@@ -39,12 +39,14 @@ class UserPersistenceAdapter implements UserRepository {
     /**
      * El índice único sobre {@code email} (ADR-018) es la última barrera: si dos peticiones guardan
      * el mismo correo a la vez, la segunda llega aquí y responde 409 como la comprobación previa.
+     * Un usuario sin correo no es un correo repetido: ese error sigue sin traducir (ADR-019 exige el correo antes).
      */
     @Override
     public User save(User user) {
         try {
             return repository.save(user);
         } catch (DuplicateKeyException e) {
+            if (user.getEmail() == null) throw e;
             throw new ConflictException("El correo ya está registrado");
         }
     }

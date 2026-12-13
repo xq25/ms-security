@@ -89,6 +89,29 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("ADR-019: sin cuerpo o con JSON roto responde 400 con ApiResponse, no con el cuerpo de Spring")
+    void cuerpoIlegible() throws Exception {
+        mockMvc.perform(post("/api/public/security/login").contentType(MediaType.APPLICATION_JSON).content("{roto"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es válido"));
+        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es válido"));
+        verifyNoInteractions(login, logout);
+    }
+
+    @Test
+    @DisplayName("B-7 corregido: logout sin id responde 400 con el mensaje del caso de uso")
+    void logoutSinId() throws Exception {
+        when(logout.logout(null)).thenThrow(new InvalidRequestException("El id de la sesión es obligatorio"));
+
+        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El id de la sesión es obligatorio"));
+    }
+
+    @Test
     @DisplayName("login: 200 con la sesión pendiente; pasa correo, contraseña y captcha")
     void loginCorrecto() throws Exception {
         when(login.login("ana@test.local", "Clave123", "captcha")).thenReturn(Optional.of(new Session("s-1")));

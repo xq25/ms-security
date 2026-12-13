@@ -45,4 +45,12 @@ class UserPersistenceAdapterTest {
         assertConflict("El correo ya está registrado",
                 () -> adapter.save(new User(null, "Ana", "ana@test.local", "hash")));
     }
+
+    @Test
+    @DisplayName("ADR-019: un duplicado sin correo no se presenta como \"correo ya registrado\"")
+    void duplicadoSinCorreo() {
+        when(repository.save(any(User.class))).thenThrow(new DuplicateKeyException("E11000 duplicate key"));
+
+        assertThrows(DuplicateKeyException.class, () -> adapter.save(new User(null, "x", null, "hash")));
+    }
 }

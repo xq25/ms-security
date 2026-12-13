@@ -174,6 +174,24 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("ADR-019: sin correo (ausente o en blanco) responde 400 y no guarda; antes creaba un usuario sin correo")
+        void sinCorreo() {
+            assertInvalidRequest("El correo es obligatorio", () -> userService.create(new User(null, "x", null, "123456")));
+            assertInvalidRequest("El correo es obligatorio", () -> userService.create(new User(null, "x", "  ", "123456")));
+            assertInvalidRequest("El correo es obligatorio",
+                    () -> userService.createWithoutPassword(new User(null, "x", null, null)));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("ADR-019: sin contraseña (ausente o en blanco) responde 400 y no guarda; antes, 500 (NullPointerException)")
+        void sinContrasenaAlCrear() {
+            assertInvalidRequest("La contraseña es obligatoria", () -> userService.create(new User(null, "x", "x@test.local", null)));
+            assertInvalidRequest("La contraseña es obligatoria", () -> userService.create(new User(null, "x", "x@test.local", " ")));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("B-6 corregido: createWithoutPassword (OAuth) tampoco duplica un correo")
         void oauthCorreoRepetido() {
             when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
@@ -254,6 +272,17 @@ class UserServiceTest {
 
             assertConflict("El correo ya está registrado",
                     () -> userService.update(USER_ID, new User(null, "Ana", "Luis@Test.local", null)));
+            assertEquals("ana@test.local", stored.getEmail());
+            assertEquals("Ana", stored.getName());
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("ADR-019: sin correo responde 400 y no cambia nada; antes le borraba el correo y el usuario perdía el login")
+        void sinCorreoAlActualizar() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+
+            assertInvalidRequest("El correo es obligatorio", () -> userService.update(USER_ID, new User(null, "Ana María", null, null)));
             assertEquals("ana@test.local", stored.getEmail());
             assertEquals("Ana", stored.getName());
             verify(userRepository, never()).save(any());

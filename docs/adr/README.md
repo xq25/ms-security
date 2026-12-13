@@ -30,6 +30,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [016](ADR-016-registros-publicos-de-ms-clasificator.md) | Registros públicos de ms-clasificator (D-9) | Propuesto | Seguridad / Arquitectura |
 | [017](ADR-017-base-de-datos-del-refactor.md) | Base de datos del refactor (`ms-security-refactor`) | Aceptado | Persistencia / Pruebas |
 | [018](ADR-018-correo-unico-y-normalizado.md) | Correo único y normalizado (B-6) | Aceptado | Usuarios / Persistencia |
+| [019](ADR-019-validacion-de-datos-de-entrada.md) | Validación de los datos de entrada (B-7) | Aceptado | API / Usuarios |
 
 ## Plantilla
 
