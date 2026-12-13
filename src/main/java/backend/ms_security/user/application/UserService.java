@@ -69,9 +69,15 @@ public class UserService {
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
-    /** @throws ConflictException (409) si el correo ya está registrado, con cualquier combinación de mayúsculas (ADR-018) */
+    /**
+     * @throws InvalidRequestException (400) si falta el correo o la contraseña (ADR-019)
+     * @throws ConflictException (409) si el correo ya está registrado, con cualquier combinación de mayúsculas (ADR-018)
+     */
     public User create(User newUser) {
         newUser.setEmail(this.availableEmail(newUser.getEmail(), null));
+        if (newUser.getPassword() == null || newUser.getPassword().isBlank()) {
+            throw new InvalidRequestException("La contraseña es obligatoria");
+        }
         newUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));
         return this.theUserRepository.save(newUser);
     }
@@ -90,6 +96,7 @@ public class UserService {
      * Actualiza nombre y correo. Ignora la contraseña si llega: el front reenviaba el hash y guardar el perfil
      * cambiaba la contraseña (ADR-009, P-4). La contraseña se cambia con changePassword.
      *
+     * @throws InvalidRequestException (400) si falta el correo: antes lo borraba y el usuario perdía el login (ADR-019)
      * @throws ConflictException (409) si el correo nuevo es de otro usuario (ADR-018, B-6)
      */
     public User update(String id, User newUser) {
@@ -130,11 +137,14 @@ public class UserService {
     }
 
     /**
-     * Normaliza el correo y comprueba que no lo tenga otro usuario (ADR-018, B-6).
+     * Exige el correo (ADR-019), lo normaliza y comprueba que no lo tenga otro usuario (ADR-018, B-6).
      *
      * @param ownerId el usuario que lo va a guardar; su propio correo no cuenta como repetido ({@code null} al crear)
      */
     private String availableEmail(String email, String ownerId) {
+        if (email == null || email.isBlank()) {
+            throw new InvalidRequestException("El correo es obligatorio");
+        }
         String normalized = Email.normalize(email);
         this.theUserRepository.findByEmail(normalized)
                 .filter(other -> !other.getId().equals(ownerId))

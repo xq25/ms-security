@@ -51,8 +51,14 @@ public class RegisterUser {
         this.defaultPatientRoleId = defaultPatientRoleId;
     }
 
-    /** @throws InvalidRequestException (400) si falta el rol por defecto, el correo ya existe o no se pudo asignar el rol */
+    /**
+     * @throws InvalidRequestException (400) si faltan los datos del usuario, su correo o su contraseña (ADR-019),
+     *         si falta el rol por defecto, el correo ya existe o no se pudo asignar el rol
+     */
     public Session register(User newUser) {
+        if (newUser == null) {
+            throw new InvalidRequestException("Faltan los datos del usuario");
+        }
         boolean emailTaken = this.userRepository.findByEmail(newUser.getEmail()).isPresent();
 
         if (this.roleRepository.findById(this.defaultPatientRoleId).isEmpty()) {
