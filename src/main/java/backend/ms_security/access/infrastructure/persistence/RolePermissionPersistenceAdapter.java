@@ -48,12 +48,16 @@ class RolePermissionPersistenceAdapter implements RolePermissionRepository {
 
     /** R-1: una sola consulta de existencia, sin cargar documentos ni sus referencias. */
     @Override
-    public boolean existsByRoleIdsAndPermissionId(List<String> roleIds, String permissionId) {
-        if (roleIds == null || roleIds.isEmpty() || permissionId == null) return false;
-        List<ObjectId> roles = roleIds.stream().filter(ObjectId::isValid).map(ObjectId::new).toList();
-        if (roles.isEmpty() || !ObjectId.isValid(permissionId)) return false;
+    public boolean existsByRoleIdsAndPermissionIds(List<String> roleIds, List<String> permissionIds) {
+        List<ObjectId> roles = objectIds(roleIds);
+        List<ObjectId> permissions = objectIds(permissionIds);
+        if (roles.isEmpty() || permissions.isEmpty()) return false;
         return mongo.exists(new Query(Criteria.where("role.$id").in(roles)
-                .and("permission.$id").is(new ObjectId(permissionId))), "rolePermission");
+                .and("permission.$id").in(permissions)), "rolePermission");
+    }
+
+    private static List<ObjectId> objectIds(List<String> ids) {
+        return ids == null ? List.of() : ids.stream().filter(id -> id != null && ObjectId.isValid(id)).map(ObjectId::new).toList();
     }
 
     @Override
