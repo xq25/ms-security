@@ -175,6 +175,12 @@ public class UserService {
         User user = this.theUserRepository.findById(user_id).orElse(null);
         Profile profile = this.theProfileRepository.findById(profile_id).orElse(null);
         if (user == null || profile == null) throw new NotFoundException("Usuario o perfil no encontrado");
+        // Un usuario tiene un solo perfil (ADR-020, B-8).
+        this.theProfileRepository.findByUserId(user_id)
+                .filter(other -> !other.getId().equals(profile_id))
+                .ifPresent(other -> {
+                    throw new ConflictException("El usuario ya tiene un perfil");
+                });
         profile.setUser(user);
         this.theProfileRepository.save(profile);
     }

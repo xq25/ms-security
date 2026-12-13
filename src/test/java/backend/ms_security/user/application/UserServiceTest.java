@@ -382,6 +382,31 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("B-8 corregido: addProfile con un usuario que ya tiene otro perfil responde 409 y no cambia nada")
+        void addProfileSegundo() {
+            Profile profile = new Profile("pr-1", null, null);
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile));
+            when(profileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(new Profile("pr-0", null, null)));
+
+            assertConflict("El usuario ya tiene un perfil", () -> userService.addProfile(USER_ID, "pr-1"));
+            assertNull(profile.getUser());
+            verify(profileRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("addProfile del perfil que ya es suyo no es conflicto")
+        void addProfileElMismo() {
+            Profile profile = new Profile("pr-1", null, null);
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(profileRepository.findById("pr-1")).thenReturn(Optional.of(profile));
+            when(profileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+
+            assertDoesNotThrow(() -> userService.addProfile(USER_ID, "pr-1"));
+            verify(profileRepository).save(profile);
+        }
+
+        @Test
         @DisplayName("removeProfile desliga el perfil")
         void removeProfile() {
             Profile profile = new Profile("pr-1", null, null);

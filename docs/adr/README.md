@@ -31,6 +31,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [017](ADR-017-base-de-datos-del-refactor.md) | Base de datos del refactor (`ms-security-refactor`) | Aceptado | Persistencia / Pruebas |
 | [018](ADR-018-correo-unico-y-normalizado.md) | Correo único y normalizado (B-6) | Aceptado | Usuarios / Persistencia |
 | [019](ADR-019-validacion-de-datos-de-entrada.md) | Validación de los datos de entrada (B-7) | Aceptado | API / Usuarios |
+| [020](ADR-020-un-perfil-por-usuario.md) | Un perfil por usuario (B-8) | Aceptado | Usuarios / Persistencia |
 
 ## Plantilla
 

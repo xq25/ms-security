@@ -17,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertConflict;
+import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
 import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -119,15 +121,41 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("un administrador crea el perfil con el usuario del cuerpo")
+    @DisplayName("un administrador crea el perfil con el usuario del cuerpo, que debe existir (ADR-020)")
     void createAdministrador() {
         Profile body = profile();
+        User ana = new User("u-1", "Ana", "ana@test.local", "hash");
+        when(userRepository.findById("u-1")).thenReturn(Optional.of(ana));
         when(profileRepository.save(body)).thenReturn(body);
 
         Profile response = profileService.create(body);
 
-        assertEquals("u-1", response.getUser().getId());
-        verifyNoInteractions(userRepository);
+        assertSame(ana, response.getUser());
+    }
+
+    @Test
+    @DisplayName("ADR-020: un administrador sin usuario en el cuerpo recibe 400; con un usuario inexistente, 404; no guarda")
+    void createAdministradorSinUsuario() {
+        Profile sinUsuario = new Profile(null, "300", null);
+        assertInvalidRequest("El usuario del perfil es obligatorio", () -> profileService.create(sinUsuario));
+
+        Profile otro = profile();
+        when(userRepository.findById("u-1")).thenReturn(Optional.empty());
+        assertNotFound("Usuario no encontrado", () -> profileService.create(otro));
+
+        verify(profileRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("B-8 corregido: un administrador no puede crear un segundo perfil para un usuario: 409")
+    void createAdministradorSegundoPerfil() {
+        Profile body = profile();
+        User ana = new User("u-1", "Ana", "ana@test.local", "hash");
+        when(userRepository.findById("u-1")).thenReturn(Optional.of(ana));
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.of(new Profile("pr-0", null, null)));
+
+        assertConflict("El usuario ya tiene un perfil", () -> profileService.create(body));
+        verify(profileRepository, never()).save(any());
     }
 
     @Test
@@ -145,18 +173,16 @@ class ProfileServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO B-8: crea un segundo perfil aunque el usuario ya tenga uno (no lo consulta); después GET /api/profiles/user/{id} responde 500")
+    @DisplayName("B-8 corregido: si el usuario ya tiene perfil responde 409 y no guarda (antes creaba un segundo y el GET respondía 500)")
     void createSegundoPerfil() {
         Profile body = profile();
         User yo = new User("yo", "Yo", "yo@test.local", "hash");
         when(userRepository.findById("yo")).thenReturn(Optional.of(yo));
-        when(profileRepository.save(body)).thenReturn(body);
+        when(profileRepository.findByUserId("yo")).thenReturn(Optional.of(new Profile("pr-yo", null, null)));
         actor.as("yo", "Patient");
 
-        profileService.create(body);
-
-        verify(profileRepository, never()).findByUserId(any());
-        verify(profileRepository).save(body);
+        assertConflict("El usuario ya tiene un perfil", () -> profileService.create(body));
+        verify(profileRepository, never()).save(any());
     }
 
     @Test
