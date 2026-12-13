@@ -1,6 +1,8 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.access.application.OwnershipPolicy;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
@@ -49,16 +51,34 @@ public class ProfileService {
 
     /**
      * Un administrador crea el perfil para el usuario del cuerpo; cualquier otro, solo el suyo: el usuario sale del
-     * token y se ignora el del cuerpo (ADR-008, P-3).
+     * token y se ignora el del cuerpo (ADR-008, P-3). Un usuario tiene un solo perfil (ADR-020, B-8).
+     *
+     * @throws InvalidRequestException (400) si un administrador no indica el usuario
+     * @throws NotFoundException (404) si el usuario no existe
+     * @throws ConflictException (409) si el usuario ya tiene un perfil
      */
     public Profile create(Profile newProfile) {
+        User owner = this.ownerFor(newProfile);
+        if (this.theProfileRepository.findByUserId(owner.getId()).isPresent()) {
+            throw new ConflictException("El usuario ya tiene un perfil");
+        }
+        newProfile.setUser(owner);
+        return this.theProfileRepository.save(newProfile);
+    }
+
+    // El dueño del perfil nuevo: el del token, o el del cuerpo si quien crea es administrador (y debe existir).
+    private User ownerFor(Profile newProfile) {
         if (!this.ownership.isAdmin()) {
-            User owner = this.ownership.actorId()
+            return this.ownership.actorId()
                     .flatMap(this.theUserRepository::findById)
                     .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
-            newProfile.setUser(owner);
         }
-        return this.theProfileRepository.save(newProfile);
+        User bodyUser = newProfile.getUser();
+        if (bodyUser == null || bodyUser.getId() == null || bodyUser.getId().isBlank()) {
+            throw new InvalidRequestException("El usuario del perfil es obligatorio");
+        }
+        return this.theUserRepository.findById(bodyUser.getId())
+                .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
     /** Perfil vacío ligado al usuario (registro y primer login OAuth). */

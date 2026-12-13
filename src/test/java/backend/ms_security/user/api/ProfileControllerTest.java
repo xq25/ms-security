@@ -4,6 +4,7 @@ import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.domain.Profile;
+import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ProfileRepository;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +30,10 @@ class ProfileControllerTest {
 
     private static final String BODY = "{\"phone\":\"3001234567\",\"photo\":\"http://localhost/f.png\"}";
 
+    private static final String BODY_ADMIN = "{\"phone\":\"3001234567\",\"photo\":\"http://localhost/f.png\",\"user\":{\"id\":\"u-1\"}}";
+
     private ProfileRepository profileRepository;
+    private UserRepository userRepository;
     private MockMvc mockMvc;
     private final Profile profile = new Profile("p-1", "300", null);
 
@@ -37,8 +41,9 @@ class ProfileControllerTest {
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
         when(profileRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        userRepository = mock(UserRepository.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new ProfileController(new ProfileService(profileRepository,
-                mock(UserRepository.class),
+                userRepository,
                 TestCurrentActor.admin().policy())))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
@@ -79,13 +84,29 @@ class ProfileControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/profiles → 201")
+    @DisplayName("POST /api/profiles → 201 (administrador, con el usuario en el cuerpo)")
     void crear() throws Exception {
-        mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        when(userRepository.findById("u-1")).thenReturn(Optional.of(new User("u-1", "Ana", "ana@test.local", "hash")));
+
+        mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(BODY_ADMIN))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Perfil creado correctamente"))
                 .andExpect(jsonPath("$.data.phone").value("3001234567"));
+    }
+
+    @Test
+    @DisplayName("B-8 corregido: POST /api/profiles → 409 si el usuario ya tiene perfil; 400 si un administrador no indica el usuario")
+    void crearConflictos() throws Exception {
+        when(userRepository.findById("u-1")).thenReturn(Optional.of(new User("u-1", "Ana", "ana@test.local", "hash")));
+        when(profileRepository.findByUserId("u-1")).thenReturn(Optional.of(profile));
+
+        mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(BODY_ADMIN))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("El usuario ya tiene un perfil"));
+        mockMvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El usuario del perfil es obligatorio"));
     }
 
     @Test
