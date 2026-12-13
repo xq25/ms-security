@@ -2,9 +2,9 @@ package backend.ms_security.access.application;
 
 import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.access.application.port.out.CurrentActor;
+import backend.ms_security.access.domain.RoleNames;
 import org.springframework.stereotype.Component;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -16,11 +16,8 @@ import java.util.Set;
 @Component
 public class OwnershipPolicy {
 
-    /**
-     * Roles administradores, ya normalizados. Hoy en Atlas: "admin" y "Security Admin"; el script de la fase 6
-     * renombra el segundo a "security-admin" (ADR-010). La normalización acepta los dos nombres.
-     */
-    private static final Set<String> ADMIN_ROLES = Set.of("admin", "security-admin");
+    /** Roles administradores (ADR-008). Los nombres se comparan exactos: ADR-010 los fija en minúsculas. */
+    private static final Set<String> ADMIN_ROLES = Set.of(RoleNames.ADMIN, RoleNames.SECURITY_ADMIN);
 
     private final CurrentActor currentActor;
 
@@ -51,11 +48,6 @@ public class OwnershipPolicy {
     }
 
     private static boolean isAdmin(Actor actor) {
-        return actor.roleNames().stream().map(OwnershipPolicy::normalize).anyMatch(ADMIN_ROLES::contains);
-    }
-
-    // "Security Admin" -> "security-admin"
-    static String normalize(String roleName) {
-        return roleName == null ? "" : roleName.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "-");
+        return actor.roleNames().stream().anyMatch(ADMIN_ROLES::contains);
     }
 }

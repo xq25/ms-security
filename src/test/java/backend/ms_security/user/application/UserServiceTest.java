@@ -507,11 +507,11 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("admin y Security Admin (o security-admin) leen y actualizan cualquier usuario")
+        @DisplayName("admin y security-admin leen y actualizan cualquier usuario")
         void administradores() {
             when(userRepository.findById("otro-id")).thenReturn(Optional.of(otro));
 
-            for (String role : new String[]{"admin", "Security Admin", "security-admin"}) {
+            for (String role : new String[]{"admin", "security-admin"}) {
                 actor.as(USER_ID, "Patient", role);
                 assertSame(otro, userService.findById("otro-id"), role);
             }
@@ -548,7 +548,7 @@ class UserServiceTest {
         @DisplayName("un administrador cambia la de otro usuario")
         void administrador() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            actor.as("otro-id", "Security Admin");
+            actor.as("otro-id", "security-admin");
 
             userService.changePassword(USER_ID, "Nueva123");
 
