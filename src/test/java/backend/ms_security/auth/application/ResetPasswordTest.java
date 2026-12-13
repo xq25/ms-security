@@ -67,6 +67,17 @@ class ResetPasswordTest {
         }
 
         @Test
+        @DisplayName("ADR-018: envía al correo guardado, no al escrito (la búsqueda ignora mayúsculas)")
+        void enviaAlCorreoGuardado() {
+            when(userRepository.findByEmail("ANA@Test.local")).thenReturn(Optional.of(storedUser));
+            when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
+
+            resetPassword.request("ANA@Test.local");
+
+            verify(notificationSender).send(eq(EMAIL), anyString());
+        }
+
+        @Test
         @DisplayName("BUG CONOCIDO B-2: el enlace apunta siempre a http://localhost:4200")
         void enlaceFijoALocalhost() {
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));

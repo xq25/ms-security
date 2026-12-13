@@ -11,6 +11,7 @@ import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.application.port.out.ClinicalRelationChecker;
+import backend.ms_security.user.domain.Email;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.ProfileRepository;
@@ -68,7 +69,9 @@ public class UserService {
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
     }
 
+    /** @throws ConflictException (409) si el correo ya está registrado, con cualquier combinación de mayúsculas (ADR-018) */
     public User create(User newUser) {
+        newUser.setEmail(this.availableEmail(newUser.getEmail(), null));
         newUser.setPassword(this.passwordHasher.hash(newUser.getPassword()));
         return this.theUserRepository.save(newUser);
     }
@@ -78,6 +81,7 @@ public class UserService {
      * Si quiere entrar con contraseña, usa "olvidé mi contraseña".
      */
     public User createWithoutPassword(User newUser) {
+        newUser.setEmail(this.availableEmail(newUser.getEmail(), null));
         newUser.setPassword(null);
         return this.theUserRepository.save(newUser);
     }
@@ -85,11 +89,14 @@ public class UserService {
     /**
      * Actualiza nombre y correo. Ignora la contraseña si llega: el front reenviaba el hash y guardar el perfil
      * cambiaba la contraseña (ADR-009, P-4). La contraseña se cambia con changePassword.
+     *
+     * @throws ConflictException (409) si el correo nuevo es de otro usuario (ADR-018, B-6)
      */
     public User update(String id, User newUser) {
         User actualUser = this.findById(id);
+        String email = this.availableEmail(newUser.getEmail(), actualUser.getId());
         actualUser.setName(newUser.getName());
-        actualUser.setEmail(newUser.getEmail());
+        actualUser.setEmail(email);
         this.theUserRepository.save(actualUser);
         return actualUser;
     }
@@ -120,6 +127,21 @@ public class UserService {
                     session.setActive(false);
                     this.theSessionRepository.save(session);
                 });
+    }
+
+    /**
+     * Normaliza el correo y comprueba que no lo tenga otro usuario (ADR-018, B-6).
+     *
+     * @param ownerId el usuario que lo va a guardar; su propio correo no cuenta como repetido ({@code null} al crear)
+     */
+    private String availableEmail(String email, String ownerId) {
+        String normalized = Email.normalize(email);
+        this.theUserRepository.findByEmail(normalized)
+                .filter(other -> !other.getId().equals(ownerId))
+                .ifPresent(other -> {
+                    throw new ConflictException("El correo ya está registrado");
+                });
+        return normalized;
     }
 
     public void delete(String id) {

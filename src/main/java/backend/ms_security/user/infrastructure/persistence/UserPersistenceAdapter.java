@@ -1,7 +1,10 @@
 package backend.ms_security.user.infrastructure.persistence;
 
+import backend.ms_security.shared.domain.exception.ConflictException;
+import backend.ms_security.user.domain.Email;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -28,12 +31,22 @@ class UserPersistenceAdapter implements UserRepository {
 
     @Override
     public Optional<User> findByEmail(String email) {
-        return Optional.ofNullable(repository.getUserByEmail(email));
+        // Sin correo no hay a quién buscar; {'email': null} encontraría usuarios sin el campo.
+        if (email == null) return Optional.empty();
+        return Optional.ofNullable(repository.getUserByEmail(Email.normalize(email)));
     }
 
+    /**
+     * El índice único sobre {@code email} (ADR-018) es la última barrera: si dos peticiones guardan
+     * el mismo correo a la vez, la segunda llega aquí y responde 409 como la comprobación previa.
+     */
     @Override
     public User save(User user) {
-        return repository.save(user);
+        try {
+            return repository.save(user);
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("El correo ya está registrado");
+        }
     }
 
     @Override

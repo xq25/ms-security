@@ -68,7 +68,8 @@ public class ResetPassword {
                     + "Si no solicitaste esto, ignora este mensaje.\n\n"
                     + "El equipo de MS Security";
             try {
-                this.notificationSender.send(email, body);
+                // Al correo guardado, no al escrito: la búsqueda ignora mayúsculas (ADR-018).
+                this.notificationSender.send(user.getEmail(), body);
             } catch (ExternalServiceException e) {
                 log.warn("No se pudo enviar el enlace de recuperación de contraseña");
             }
