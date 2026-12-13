@@ -12,15 +12,15 @@ import java.util.regex.Pattern;
  *       en el lugar del hueco: 24 caracteres hexadecimales (ObjectId) o un número. Una palabra nunca llena un hueco,
  *       así {@code /api/patients/{id}} no da acceso a {@code /api/patients/count}.</li>
  * </ul>
- * El formato viejo {@code ?} se lee como {@code {id}}: {@code /api/users/?} y {@code CC?} siguen funcionando.
+ * Un estándar para todo (ADR-013): el hueco se escribe siempre {@code {id}}, en la base, en el script y en la API; y
+ * la ruta que se pregunta es siempre la real, con sus ids. {@code ?} ya no es un hueco.
  * Corrige S-11: antes cualquier número dentro de cualquier tramo se volvía comodín ({@code ana23@x.com} → {@code ana?@x.com}).
  */
 public final class RoutePattern {
 
     private static final Pattern ID = Pattern.compile("[0-9a-fA-F]{24}|[0-9]+");
-    // Un tramo válido: texto fijo opcional y, al final, como mucho un hueco {nombre} o el ? viejo.
-    private static final Pattern SEGMENT = Pattern.compile("([A-Za-z0-9._~@:-]*)(\\{[A-Za-z][A-Za-z0-9_]*\\}|\\?)?");
-    private static final String NORMALIZED_HOLE = "{id}";
+    // Un tramo válido: texto fijo opcional y, al final, como mucho un hueco {id}.
+    private static final Pattern SEGMENT = Pattern.compile("([A-Za-z0-9._~@:-]*)(\\{id\\})?");
 
     private RoutePattern() {
     }
@@ -38,9 +38,8 @@ public final class RoutePattern {
     }
 
     /**
-     * El patrón listo para guardar: cada hueco ({@code ?} o {@code {nombre}}) pasa a {@code {id}}. Vacío si el patrón
-     * está mal escrito: sin {@code /} inicial, con tramos vacíos, caracteres no permitidos o un hueco que no va al
-     * final de su tramo.
+     * El patrón listo para guardar, recortado. Vacío si está mal escrito: sin {@code /} inicial, con tramos vacíos,
+     * caracteres no permitidos (también {@code ?}) o un hueco que no es {@code {id}} o no va al final de su tramo.
      */
     public static Optional<String> normalize(String pattern) {
         if (pattern == null) return Optional.empty();
@@ -52,7 +51,7 @@ public final class RoutePattern {
         for (String segment : segments) {
             Matcher m = SEGMENT.matcher(segment);
             if (segment.isEmpty() || !m.matches()) return Optional.empty();
-            normalized.append('/').append(m.group(1)).append(m.group(2) == null ? "" : NORMALIZED_HOLE);
+            normalized.append('/').append(segment);
         }
         return Optional.of(normalized.toString());
     }

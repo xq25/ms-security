@@ -2,6 +2,8 @@ package backend.ms_security.access.infrastructure.persistence;
 
 import backend.ms_security.access.domain.Permission;
 import backend.ms_security.access.application.port.out.PermissionRepository;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -31,9 +33,14 @@ class PermissionPersistenceAdapter implements PermissionRepository {
         return repository.getByMethod(method);
     }
 
+    /** El índice único permiso_por_ruta (docker/init, ADR-010) es la última barrera: un repetido responde 409, no 500. */
     @Override
     public Permission save(Permission permission) {
-        return repository.save(permission);
+        try {
+            return repository.save(permission);
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("El permiso con esas características ya existe");
+        }
     }
 
     @Override

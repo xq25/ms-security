@@ -77,7 +77,7 @@ class AuthorizationServiceTest {
     @Test
     void permitido_devuelveSuccessConUsuarioYRoles() {
         tokenValido();
-        permission.setUrl("/api/patients/?");
+        permission.setUrl("/api/patients/{id}");
         when(permissionRepository.findByMethod("GET")).thenReturn(List.of(permission));
         when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(user, patientRole)));
         when(rolePermissionRepository.existsByRoleIdsAndPermissionIds(List.of("r-patient"), List.of("p-1"))).thenReturn(true);
@@ -171,10 +171,17 @@ class AuthorizationServiceTest {
         }
 
         @Test
-        @DisplayName("formato viejo: ? se lee como {id}, con ObjectIds y números")
-        void formatoViejo() {
+        @DisplayName("un hueco {id} acepta ObjectIds y números")
+        void idsYNumeros() {
             assertEquals(List.of("p-1"), coincidencias("/api/users/665f1c2a9b1e8a3d4c5b6a71/session/12",
-                    permiso("p-1", "/api/users/?/session/?")));
+                    permiso("p-1", "/api/users/{id}/session/{id}")));
+        }
+
+        @Test
+        @DisplayName("un estándar: ? no es un hueco, ni en el permiso ni en la pregunta (ADR-013)")
+        void signoNoEsHueco() {
+            assertEquals(List.of(), coincidencias("/api/users/665f1c2a9b1e8a3d4c5b6a71", permiso("p-1", "/api/users/?")));
+            assertEquals(List.of(), coincidencias("/api/clinical-records/?", permiso("p-1", "/api/clinical-records/{id}")));
         }
 
         @Test
@@ -194,10 +201,10 @@ class AuthorizationServiceTest {
         }
 
         @Test
-        @DisplayName("documento: CC? coincide con CC10203040 y no con TI10203040")
+        @DisplayName("documento: CC{id} coincide con CC10203040 y no con TI10203040")
         void documentoConPrefijo() {
             assertEquals(List.of("p-cc"), coincidencias("/api/patients/document/CC10203040",
-                    permiso("p-cc", "/api/patients/document/CC?"), permiso("p-ti", "/api/patients/document/TI{id}")));
+                    permiso("p-cc", "/api/patients/document/CC{id}"), permiso("p-ti", "/api/patients/document/TI{id}")));
         }
 
         @Test

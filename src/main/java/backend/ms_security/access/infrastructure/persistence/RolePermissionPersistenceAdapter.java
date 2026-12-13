@@ -7,6 +7,8 @@ import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.MongoOperations;
+import backend.ms_security.shared.domain.exception.ConflictException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -60,9 +62,14 @@ class RolePermissionPersistenceAdapter implements RolePermissionRepository {
         return ids == null ? List.of() : ids.stream().filter(id -> id != null && ObjectId.isValid(id)).map(ObjectId::new).toList();
     }
 
+    /** El índice único rol_permiso_unico (docker/init, ADR-010) es la última barrera: un repetido responde 409, no 500. */
     @Override
     public RolePermission save(RolePermission rolePermission) {
-        return repository.save(rolePermission);
+        try {
+            return repository.save(rolePermission);
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("El rol ya tiene ese permiso");
+        }
     }
 
     @Override
