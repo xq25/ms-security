@@ -57,7 +57,7 @@ Implementado en `docker/init/` (ver su README): `permisos.json` (los datos), `mo
 **Decisiones al conciliar Atlas con la matriz (2026-12-13):**
 - Cinco permisos de rutas que no existen (`/api/users/search/by-email`, `by-name`, `/api/roles/search/by-name`, `/api/permissions/search/by-url`, `by-model`) van en `retirados`: el script borra solo esos, con sus asignaciones.
 - Rutas reales sin permiso: se agregan según la matriz, incluidos los `count` que usa el panel. `GET /api/medical-images/{id}/url` solo para `admin` (nadie la usa en el front).
-- `/api/sessions/**`: permisos **sin roles** hasta corregir S-9 (devuelven token y código 2FA).
+- `/api/sessions/**`: permisos **sin roles** hasta corregir S-9 (devuelven token y código 2FA). Con S-9 corregido (fase 7) siguen sin roles: ninguna pantalla las usa; `POST` y `PUT` pasaron a `retirados`.
 - En `sinPermiso`, con su motivo: `GET /api/users/email/{correo}` (un correo nunca llena `{id}` y el front no la usa) y `POST`/`DELETE /api/users/{id}/session/{id}` (uso interno del login).
 - `doctor` deja de escribir catálogos y de ver la cola, los datos y las áreas de **otro** doctor; conserva `doctors/user-id`, `doctor-areas/doctor/{id}` y su cola `me`, que es lo que usa el front.
 - `patient` y `doctor` dejan `GET` y `DELETE /api/profiles/{id}`; el front usa `profiles/user/{id}`.

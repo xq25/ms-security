@@ -1597,21 +1597,7 @@
     },
     {
       "service": "ms-security",
-      "method": "POST",
-      "url": "/api/sessions",
-      "model": "Session",
-      "roles": []
-    },
-    {
-      "service": "ms-security",
       "method": "GET",
-      "url": "/api/sessions/{id}",
-      "model": "Session",
-      "roles": []
-    },
-    {
-      "service": "ms-security",
-      "method": "PUT",
       "url": "/api/sessions/{id}",
       "model": "Session",
       "roles": []
@@ -1792,6 +1778,16 @@
       "method": "GET",
       "url": "/api/users/search/by-name",
       "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "POST",
+      "url": "/api/sessions",
+      "motivo": "ADR-015, S-9: la ruta se quitó; una sesión solo nace del login, el registro o la recuperación de contraseña"
+    },
+    {
+      "method": "PUT",
+      "url": "/api/sessions/{id}",
+      "motivo": "ADR-015, S-9: la ruta se quitó; una sesión solo nace del login, el registro o la recuperación de contraseña"
     }
   ]
 }

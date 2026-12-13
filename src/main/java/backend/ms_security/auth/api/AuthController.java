@@ -10,6 +10,8 @@ import backend.ms_security.auth.application.ResetPassword;
 import backend.ms_security.auth.application.VerifySecondFactor;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.ApiResponse;
+import backend.ms_security.shared.api.BearerToken;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Optional;
 
@@ -52,20 +54,17 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(session), "Usuario registrado correctamente con role por defecto"));
     }
 
-    // LOGOUT
+    // LOGOUT (ADR-015, S-16): cierra la sesión del token de la cabecera; el cuerpo ({id}) se acepta y se ignora.
     @PutMapping("logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@RequestBody HashMap<String, String> body) {
-
-        boolean success = this.logout.logout(body.get("id"));
-
-        if (success) {
-            return ResponseEntity.ok(
-                    ApiResponse.success("Sesión cerrada correctamente")
-            );
+    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request) {
+        String token = BearerToken.from(request);
+        if (token == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Token de autorización faltante"));
         }
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("No se encontró la sesión"));
+        if (!this.logout.logout(token)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Token inválido o sesión ya cerrada"));
+        }
+        return ResponseEntity.ok(ApiResponse.success("Sesión cerrada correctamente"));
     }
 
     // LOGIN MANUAL

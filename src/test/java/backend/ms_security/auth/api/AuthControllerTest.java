@@ -95,20 +95,39 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es válido"));
-        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("El cuerpo de la petición no es válido"));
-        verifyNoInteractions(login, logout);
+        verifyNoInteractions(login);
     }
 
     @Test
-    @DisplayName("B-7 corregido: logout sin id responde 400 con el mensaje del caso de uso")
-    void logoutSinId() throws Exception {
-        when(logout.logout(null)).thenThrow(new InvalidRequestException("El id de la sesión es obligatorio"));
+    @DisplayName("S-16: logout cierra la sesión del token de la cabecera; el id del cuerpo se ignora")
+    void logoutConToken() throws Exception {
+        when(logout.logout("jwt-luis")).thenReturn(true);
 
-        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("El id de la sesión es obligatorio"));
+        mockMvc.perform(put("/api/public/security/logout").header("Authorization", "Bearer jwt-luis")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"sesion-de-ana\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Sesión cerrada correctamente"));
+        verify(logout).logout("jwt-luis");
+    }
+
+    @Test
+    @DisplayName("S-16: sin token responde 401 y no cierra nada, aunque llegue el id de una sesión")
+    void logoutSinToken() throws Exception {
+        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"s-1\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Token de autorización faltante"));
+        verifyNoInteractions(logout);
+    }
+
+    @Test
+    @DisplayName("S-16: token inválido o sesión ya cerrada responde 401")
+    void logoutTokenInvalido() throws Exception {
+        when(logout.logout("viejo")).thenReturn(false);
+
+        mockMvc.perform(put("/api/public/security/logout").header("Authorization", "Bearer viejo"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Token inválido o sesión ya cerrada"));
     }
 
     @Test
@@ -219,14 +238,4 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.message").value("Token inválido o expirado"));
     }
 
-    @Test
-    @DisplayName("logout: 404 \"No se encontró la sesión\" si no existe")
-    void logoutInexistente() throws Exception {
-        when(logout.logout("s-x")).thenReturn(false);
-
-        mockMvc.perform(put("/api/public/security/logout").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":\"s-x\"}"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("No se encontró la sesión"));
-    }
 }

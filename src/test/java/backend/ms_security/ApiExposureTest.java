@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Qué datos sensibles salen en el JSON de la API. Usa los controladores reales y la serialización de Spring MVC.
- * P-2 corregido (ADR-009): ninguna respuesta lleva la contraseña. S-9 sigue pendiente (fase 7, ADR-015).
+ * P-2 corregido (ADR-009): ninguna respuesta lleva la contraseña. S-9 corregido (ADR-015): /api/sessions, sin token ni código 2FA.
  */
 class ApiExposureTest {
 
@@ -138,16 +138,21 @@ class ApiExposureTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-9: GET /api/sessions sigue devolviendo token y código 2FA (P-2 corregido: sin contraseña)")
+    @DisplayName("S-9 corregido: GET /api/sessions sin token ni código 2FA (ni contraseña)")
     void sesiones() throws Exception {
         when(sessionService.find()).thenReturn(List.of(session));
+        when(sessionService.findById("s-1")).thenReturn(session);
 
         mockMvc.perform(get("/api/sessions"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].token").value("jwt-secreto"))
-                .andExpect(jsonPath("$.data[0].code2FA").value("001234"))
+                .andExpect(jsonPath("$.data[0].id").value("s-1"))
+                .andExpect(jsonPath("$.data[0].token").doesNotExist())
+                .andExpect(jsonPath("$.data[0].code2FA").doesNotExist())
                 .andExpect(jsonPath("$.data[0].active").value(true))
                 .andExpect(jsonPath("$.data[0].user.email").value("ana@test.local"));
+        mockMvc.perform(get("/api/sessions/s-1"))
+                .andExpect(jsonPath("$.data.token").doesNotExist())
+                .andExpect(jsonPath("$.data.code2FA").doesNotExist());
         assertSinContrasena(get("/api/sessions"));
     }
 

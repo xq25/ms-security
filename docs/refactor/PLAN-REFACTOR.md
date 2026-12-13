@@ -28,7 +28,7 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Corregido (`fix/s6-pbkdf2`) |
 | 10 | Usuarios OAuth con contraseña fija `"OAUTH_USER"` | Suplantación vía login manual (requiere acceso al correo por el 2FA) | S-7 | 5 | Corregido (`fix/s7-oauth-sin-contrasena`) |
 | 11 | El token de reset se convierte en una sesión completa con todos los roles | Alcance excesivo de un enlace enviado por correo | S-5 | 5 | Corregido (`fix/s5-reset-limitado`) |
-| 12 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Pendiente |
+| 12 | `GET /api/sessions` devuelve tokens y códigos 2FA | Fuga de credenciales para quien tenga la ruta | S-9 | 7 | Corregido (`fix/f7-sesiones`) |
 | 13 | Los roles del sistema se pueden renombrar, duplicar o borrar desde la API (ms-clasificator decide quién es admin por el nombre) | Escalada para quien tenga las rutas de roles | S-15 | 6 | Corregido (`feat/f6-roles-del-sistema`) |
 
 Mientras no se corrijan las prioridades 1 a 4, **no asignar a `Patient` las rutas `GET/PUT /api/users/?`** y revisar que el id del rol `admin` no se exponga en el front ni en respuestas públicas.
