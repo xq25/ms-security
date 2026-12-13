@@ -34,6 +34,7 @@ public class UserService {
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
     private final OwnershipPolicy ownership;
+    private final PhotoService photoService;
 
     public UserService(UserRepository theUserRepository,
             ProfileRepository theProfileRepository,
@@ -41,7 +42,8 @@ public class UserService {
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
             ClinicalRelationChecker clinicalRelationChecker,
-            OwnershipPolicy ownership) {
+            OwnershipPolicy ownership,
+            PhotoService photoService) {
         this.theUserRepository = theUserRepository;
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
@@ -49,6 +51,7 @@ public class UserService {
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
         this.ownership = ownership;
+        this.photoService = photoService;
     }
 
     /** Solo administradores (ADR-008). */
@@ -154,17 +157,25 @@ public class UserService {
         return normalized;
     }
 
+    /**
+     * Borra el usuario con todo lo suyo: roles, perfil, sesiones (B-11) y fotos (ADR-022). Antes comprueba que no
+     * tenga relación clínica en ms-clasificator (409, o 503 si no responde: B-1).
+     */
     public void delete(String id) {
         User theUser = this.theUserRepository.findById(id).orElse(null);
         if (theUser == null) throw new NotFoundException("Usuario no encontrado");
         if (this.clinicalRelationChecker.hasClinicalRelation(theUser.getId())) {
             throw new ConflictException("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema");
         }
-        Profile userProfile = this.theProfileRepository.findByUserId(theUser.getId()).orElse(null);
-        if (userProfile != null) this.theProfileRepository.delete(userProfile);
         List<UserRole> roles = this.theUserRoleRepository.findByUserId(id);
         if (roles != null && !roles.isEmpty()) this.theUserRoleRepository.deleteAll(roles);
+        Profile userProfile = this.theProfileRepository.findByUserId(theUser.getId()).orElse(null);
+        if (userProfile != null) this.theProfileRepository.delete(userProfile);
+        // B-11: sus sesiones guardan su token y su código 2FA; sin usuario no sirven para nada (ADR-022).
+        List<Session> sessions = this.theSessionRepository.findByUserId(id);
+        if (sessions != null && !sessions.isEmpty()) this.theSessionRepository.deleteAll(sessions);
         this.theUserRepository.delete(theUser);
+        this.photoService.discardAllOf(id, userProfile == null ? null : userProfile.getPhoto());
     }
 
     public boolean existUserById(String user_id) {

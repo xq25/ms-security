@@ -5,6 +5,7 @@ import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
 import backend.ms_security.auth.application.port.out.SessionRepository;
+import backend.ms_security.user.application.PhotoService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.domain.Profile;
 import backend.ms_security.user.domain.User;
@@ -55,7 +56,7 @@ class UserControllerTest {
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         UserService service = new UserService(userRepository, profileRepository, sessionRepository,
                 mock(UserRoleRepository.class), HASHER, clinicalRelationChecker,
-                TestCurrentActor.admin().policy());
+                TestCurrentActor.admin().policy(), mock(PhotoService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }

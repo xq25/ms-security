@@ -49,6 +49,7 @@ class UserServiceTest {
     @Mock private UserRoleRepository userRoleRepository;
     @Spy  private Pbkdf2PasswordHasher passwordHasher = new Pbkdf2PasswordHasher(1_000);
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
+    @Mock private PhotoService photoService;
     // Administrador por defecto: las pruebas que no tratan de pertenencia conservan su comportamiento (ADR-008).
     private final TestCurrentActor actor = TestCurrentActor.admin();
     @Spy  private OwnershipPolicy ownership = actor.policy();
@@ -323,14 +324,36 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("no borra las sesiones del usuario")
-        void noBorraSesiones() {
+        @DisplayName("B-11 corregido: borra también sus sesiones y sus fotos; el usuario se borra después de lo suyo y las fotos al final")
+        void borraSesionesYFotos() {
+            Profile profile = new Profile("pr-1", null, "http://x/photos/vieja.png");
+            List<Session> sessions = List.of(new Session("s-1"), new Session("s-2"));
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(false);
+            when(profileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+            when(sessionRepository.findByUserId(USER_ID)).thenReturn(sessions);
 
             userService.delete(USER_ID);
 
-            verifyNoInteractions(sessionRepository);
+            var order = inOrder(profileRepository, sessionRepository, userRepository, photoService);
+            order.verify(profileRepository).delete(profile);
+            order.verify(sessionRepository).deleteAll(sessions);
+            order.verify(userRepository).delete(stored);
+            order.verify(photoService).discardAllOf(USER_ID, "http://x/photos/vieja.png");
+        }
+
+        @Test
+        @DisplayName("B-11: sin perfil ni sesiones borra el usuario y sus fotos subidas")
+        void sinPerfilNiSesiones() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(clinicalRelationChecker.hasClinicalRelation(USER_ID)).thenReturn(false);
+            when(sessionRepository.findByUserId(USER_ID)).thenReturn(List.of());
+
+            userService.delete(USER_ID);
+
+            verify(sessionRepository, never()).deleteAll(any());
+            verify(userRepository).delete(stored);
+            verify(photoService).discardAllOf(USER_ID, null);
         }
 
         @Test
@@ -341,7 +364,7 @@ class UserServiceTest {
 
             assertConflict("No se puede eliminar el usuario porque tiene un Doctor o Paciente asociado en el sistema", () -> userService.delete(USER_ID));
             verify(userRepository, never()).delete(any());
-            verifyNoInteractions(profileRepository, userRoleRepository);
+            verifyNoInteractions(profileRepository, userRoleRepository, sessionRepository, photoService);
         }
 
         @Test
@@ -352,7 +375,7 @@ class UserServiceTest {
 
             assertUnavailable("caído", () -> userService.delete(USER_ID));
             verify(userRepository, never()).delete(any());
-            verifyNoInteractions(profileRepository, userRoleRepository);
+            verifyNoInteractions(profileRepository, userRoleRepository, sessionRepository, photoService);
         }
 
         @Test

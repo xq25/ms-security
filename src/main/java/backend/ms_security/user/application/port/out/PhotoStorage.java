@@ -15,4 +15,7 @@ public interface PhotoStorage {
 
     /** Si la URL nombra una foto que existe en este almacenamiento (con dueño o anterior a ADR-021). */
     boolean isStored(String url);
+
+    /** Borra todas las fotos subidas por {@code ownerId} (B-11) y devuelve cuántas borró. */
+    int deleteOwnedBy(String ownerId);
 }

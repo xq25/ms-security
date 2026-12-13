@@ -89,6 +89,22 @@ public class LocalPhotoStorage implements PhotoStorage {
         return filenameOf(url).map(this::fileIn).filter(Files::isRegularFile).isPresent();
     }
 
+    @Override
+    public int deleteOwnedBy(String ownerId) {
+        Path folder = Paths.get(storageLocation);
+        if (ownerId == null || !Files.isDirectory(folder)) return 0;
+        int deleted = 0;
+        try (var files = Files.list(folder)) {
+            for (Path file : files.toList()) {
+                Matcher m = OWNED.matcher(file.getFileName().toString());
+                if (m.matches() && m.group(1).equals(ownerId) && Files.deleteIfExists(file)) deleted++;
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Error al eliminar las fotos: " + e.getMessage());
+        }
+        return deleted;
+    }
+
     // El nombre del archivo, si la URL apunta a /photos/ y el nombre no sale de la carpeta.
     private static Optional<String> filenameOf(String url) {
         if (url == null) return Optional.empty();

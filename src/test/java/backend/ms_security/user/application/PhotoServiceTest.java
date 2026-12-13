@@ -183,6 +183,27 @@ class PhotoServiceTest {
     }
 
     @Test
+    @DisplayName("B-11: discardAllOf borra las fotos que subió el usuario y la de su perfil si es anterior a ADR-021")
+    void descartaTodasLasDelUsuario() {
+        when(storage.isStored(MY_PHOTO)).thenReturn(true);
+        when(storage.ownerOf(MY_PHOTO)).thenReturn(Optional.empty());
+
+        photoService.discardAllOf("u-1", MY_PHOTO);
+
+        verify(storage).deleteOwnedBy("u-1");
+        verify(storage).delete(MY_PHOTO);
+    }
+
+    @Test
+    @DisplayName("B-11: si borrar las fotos del usuario falla no lanza error (el usuario ya se borró)")
+    void descarteDelUsuarioFallido() {
+        when(storage.deleteOwnedBy("u-1")).thenThrow(new RuntimeException("disco"));
+
+        assertDoesNotThrow(() -> photoService.discardAllOf("u-1", null));
+        verify(storage, never()).delete(any());
+    }
+
+    @Test
     @DisplayName("discardReplaced: si el borrado falla no lanza error (el perfil ya se guardó)")
     void descarteFallido() {
         when(storage.isStored(MY_PHOTO)).thenReturn(true);

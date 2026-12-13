@@ -259,5 +259,6 @@ class ProfileServiceTest {
         assertDoesNotThrow(() -> profileService.delete("pr-1"));
         verify(profileRepository).delete(actual);
         verify(profileRepository, never()).save(any());
+        verify(photoService).discardReplaced("http://x/photos/a.png", "u-1");
     }
 }

@@ -32,6 +32,11 @@ class SessionPersistenceAdapter implements SessionRepository {
     }
 
     @Override
+    public List<Session> findByUserId(String userId) {
+        return repository.findByUserId(userId);
+    }
+
+    @Override
     public Session save(Session session) {
         return repository.save(session);
     }
@@ -39,5 +44,10 @@ class SessionPersistenceAdapter implements SessionRepository {
     @Override
     public void delete(Session session) {
         repository.delete(session);
+    }
+
+    @Override
+    public void deleteAll(List<Session> sessions) {
+        repository.deleteAll(sessions);
     }
 }

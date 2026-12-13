@@ -95,6 +95,31 @@ class LocalPhotoStorageTest {
     }
 
     @Test
+    @DisplayName("B-11: deleteOwnedBy borra solo las fotos con ese dueño en el nombre")
+    void deleteOwnedBy() throws Exception {
+        String mia1 = service.store(png("a.png"), OWNER);
+        String mia2 = service.store(png("b.png"), OWNER);
+        String deOtro = service.store(png("c.png"), "7c2e049aca7e2f58758c4a01");
+        Files.writeString(storage.resolve(OWNER + "_sin-formato.png"), "x");
+        Files.writeString(storage.resolve("vieja_p.png"), "x");
+
+        assertEquals(2, service.deleteOwnedBy(OWNER));
+
+        assertFalse(service.isStored(mia1));
+        assertFalse(service.isStored(mia2));
+        assertTrue(service.isStored(deOtro));
+        assertTrue(Files.exists(storage.resolve(OWNER + "_sin-formato.png")));
+        assertTrue(Files.exists(storage.resolve("vieja_p.png")));
+    }
+
+    @Test
+    @DisplayName("deleteOwnedBy sin carpeta o sin dueño no falla")
+    void deleteOwnedBySinCarpeta() {
+        assertEquals(0, service.deleteOwnedBy(OWNER));
+        assertEquals(0, service.deleteOwnedBy(null));
+    }
+
+    @Test
     @DisplayName("delete de un archivo que no existe no falla")
     void deleteInexistente() {
         assertDoesNotThrow(() -> service.delete("http://localhost:8080/photos/no-existe.png"));
