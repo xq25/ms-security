@@ -144,14 +144,43 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO B-6: guarda aunque el correo ya esté registrado (no lo consulta); después el login y el reset de ese correo responden 500")
+        @DisplayName("B-6 corregido: con un correo ya registrado responde 409 y no guarda (ADR-018)")
         void correoRepetido() {
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
+
+            assertConflict("El correo ya está registrado",
+                    () -> userService.create(new User(null, "Otra", "ana@test.local", "123456")));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("B-6 corregido: el correo se guarda sin espacios y en minúsculas, y se busca así")
+        void normalizaElCorreo() {
             when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            userService.create(new User(null, "Otra", "ana@test.local", "123456"));
+            User result = userService.create(new User(null, "Ana", "  Ana@Test.LOCAL ", "123456"));
 
-            verify(userRepository, never()).findByEmail(any());
-            verify(userRepository).save(any(User.class));
+            assertEquals("ana@test.local", result.getEmail());
+            verify(userRepository).findByEmail("ana@test.local");
+        }
+
+        @Test
+        @DisplayName("B-6 corregido: una variante en mayúsculas de un correo registrado también es 409")
+        void varianteEnMayusculas() {
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
+
+            assertConflict("El correo ya está registrado",
+                    () -> userService.create(new User(null, "Otra", "ANA@test.local", "123456")));
+        }
+
+        @Test
+        @DisplayName("B-6 corregido: createWithoutPassword (OAuth) tampoco duplica un correo")
+        void oauthCorreoRepetido() {
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
+
+            assertConflict("El correo ya está registrado",
+                    () -> userService.createWithoutPassword(new User(null, "Ana", "Ana@test.local", null)));
+            verify(userRepository, never()).save(any());
         }
     }
 
@@ -214,6 +243,33 @@ class UserServiceTest {
             when(userRepository.findById("x")).thenReturn(Optional.empty());
 
             assertNotFound("Usuario no encontrado", () -> userService.update("x", new User()));
+        }
+        @Test
+        @DisplayName("B-6 corregido: poner el correo de otro usuario responde 409 y no cambia nada (antes la víctima perdía el login)")
+        void correoDeOtro() {
+            User otro = new User("otro-id", "Luis", "luis@test.local", "hash");
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(userRepository.findByEmail("luis@test.local")).thenReturn(Optional.of(otro));
+            actor.as(USER_ID, "Patient");
+
+            assertConflict("El correo ya está registrado",
+                    () -> userService.update(USER_ID, new User(null, "Ana", "Luis@Test.local", null)));
+            assertEquals("ana@test.local", stored.getEmail());
+            assertEquals("Ana", stored.getName());
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("B-6 corregido: guardar su propio correo (aunque cambie mayúsculas o espacios) no es conflicto y se normaliza")
+        void suPropioCorreo() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            when(userRepository.findByEmail("ana@test.local")).thenReturn(Optional.of(stored));
+
+            User result = userService.update(USER_ID, new User(null, "Ana María", " ANA@test.local", null));
+
+            assertEquals("ana@test.local", result.getEmail());
+            assertEquals("Ana María", result.getName());
+            verify(userRepository).save(stored);
         }
     }
 
