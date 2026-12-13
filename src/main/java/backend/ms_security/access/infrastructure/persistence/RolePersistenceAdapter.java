@@ -28,6 +28,11 @@ class RolePersistenceAdapter implements RoleRepository {
         return repository.findById(id);
     }
 
+    @Override
+    public Optional<Role> findByName(String name) {
+        return repository.findByName(name);
+    }
+
     /** El índice único rol_por_nombre (docker/init, ADR-010) es la última barrera: un repetido responde 409, no 500. */
     @Override
     public Role save(Role role) {

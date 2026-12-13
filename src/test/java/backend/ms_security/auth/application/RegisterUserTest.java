@@ -1,5 +1,6 @@
 package backend.ms_security.auth.application;
 
+import backend.ms_security.access.application.DefaultRoles;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.domain.Role;
@@ -48,19 +49,19 @@ class RegisterUserTest {
     private RegisterUser registerUser;
     private User newUser;
     private User storedUser;
-    private final Role patientRole = new Role(ROLE_ID, "Patient", "");
+    private final Role patientRole = new Role(ROLE_ID, "patient", "");
 
     @BeforeEach
     void setUp() {
-        registerUser = new RegisterUser(userRepository, roleRepository, userService, userRoleService, profileService,
-                sessionStarter, notificationSender, ROLE_ID);
+        registerUser = new RegisterUser(userRepository, new DefaultRoles(roleRepository, "patient", "doctor"), userService,
+                userRoleService, profileService, sessionStarter, notificationSender);
         newUser = new User(null, "Ana", EMAIL, "Clave123");
         storedUser = new User(USER_ID, "Ana", EMAIL, "hash");
     }
 
     private Session stubSuccessfulRegister() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.of(patientRole));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
         when(userService.create(newUser)).thenReturn(storedUser);
         when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenReturn(new UserRole(storedUser, patientRole));
         Session session = new Session("s-1", "jwt", null, "NOT-FOUND", storedUser);
@@ -103,7 +104,7 @@ class RegisterUserTest {
 
         registerUser.register(newUser);
 
-        verify(roleRepository).findById(ROLE_ID);
+        verify(roleRepository).findByName("patient");
         verify(userRoleService).addUserRole(USER_ID, ROLE_ID);
     }
 
@@ -111,9 +112,9 @@ class RegisterUserTest {
     @DisplayName("si el rol de la configuración no existe: 400 y no crea el usuario")
     void rolInexistente() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.empty());
+        when(roleRepository.findByName("patient")).thenReturn(Optional.empty());
 
-        assertInvalidRequest("No se encontró el rol por defecto con ID: r-patient", () -> registerUser.register(newUser));
+        assertInvalidRequest("No se encontró el rol por defecto: patient", () -> registerUser.register(newUser));
         verify(userService, never()).create(any());
     }
 
@@ -121,7 +122,7 @@ class RegisterUserTest {
     @DisplayName("si el correo ya existe: 400 y no crea nada")
     void correoRepetido() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
-        when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.of(patientRole));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
 
         assertInvalidRequest("El correo ya está registrado", () -> registerUser.register(newUser));
         verify(userService, never()).create(any());
@@ -132,7 +133,7 @@ class RegisterUserTest {
     @DisplayName("si no se puede asignar el rol: 400, pero el usuario queda creado")
     void falloAlAsignarRol() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
-        when(roleRepository.findById(ROLE_ID)).thenReturn(Optional.of(patientRole));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
         when(userService.create(newUser)).thenReturn(storedUser);
         when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
 
