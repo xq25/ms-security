@@ -3,7 +3,7 @@
 - **Estado:** Aceptado
 - **Fecha:** 2026-12-08
 - **Área:** Seguridad / Infraestructura
-- **Cierra:** S-8, S-9, S-10, S-12 y S-13 del [plan](../refactor/PLAN-REFACTOR.md)
+- **Cierra:** S-8, S-9, S-10, S-12, S-13 y S-16 del [plan](../refactor/PLAN-REFACTOR.md)
 
 ## Decisión
 
@@ -16,7 +16,14 @@
   - **Mejora futura** (fuera del alcance de este refactor, decisión del 2026-12-09): la auditoría de eventos de seguridad (quién, cuándo, sobre quién, resultado): inicio de sesión correcto y fallido, 2FA fallido, cambio de contraseña, asignación y retiro de roles, cambios de permisos. Queda abierto dónde se guardaría: un archivo `audit.log` con volumen en el despliegue o una colección `auditLog` en Mongo con TTL. Ver [plan, sección 10](../refactor/PLAN-REFACTOR.md).
 
 ### S-9. Sesiones sin secretos
-- `GET /api/sessions` y `GET /api/sessions/{id}` responden un DTO sin token ni código 2FA.
+- `GET /api/sessions` y `GET /api/sessions/{id}` responden un DTO sin token ni código 2FA (`SessionSummary`: id, vencimiento, estado, alcance y usuario).
+- `POST` y `PUT /api/sessions` se quitan (2026-12-13): permitían fabricar una sesión activa con cualquier token. Una sesión solo nace del login, el registro o la recuperación de contraseña. `DELETE` se queda para cerrar una sesión a la fuerza. Ningún rol recibe estas rutas: no hay pantalla que las use.
+- Las respuestas del login, el registro, el 2FA y la sesión temporal siguen con `token` (el cliente lo necesita) y `code2FA`, que ahí lleva una marca de estado y nunca el código.
+
+### S-16. Logout con el token de la propia sesión
+- `PUT /api/public/security/logout` exige `Authorization: Bearer <token>` y cierra la sesión de ese token. El id del cuerpo se acepta por compatibilidad y se ignora.
+- Sin token, o con uno inválido, vencido o de una sesión ya cerrada: `401`, y no se cierra nada.
+- El front debe enviar el token antes de borrarlo (INTEGRACION-PENDIENTE, F-12).
 
 ### S-10. `secretKey` entre servicios
 - Se compara en tiempo constante (`MessageDigest.isEqual`).

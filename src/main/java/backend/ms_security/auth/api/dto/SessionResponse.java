@@ -7,7 +7,8 @@ import java.util.Date;
 
 /**
  * Sesión en una respuesta: el usuario sin contraseña (ADR-009).
- * BUG CONOCIDO S-9: GET /api/sessions sigue mostrando token y código 2FA; se corrige en la fase 7 (ADR-015).
+ * Solo para el login, el registro, el 2FA y la sesión temporal: el cliente necesita su token, y code2FA lleva una marca de
+ * estado ("ON VALIDATION", "NOT-FOUND"), nunca el código. GET /api/sessions usa SessionSummary (S-9).
  */
 public record SessionResponse(String id, String token, Date expiration, String code2FA, boolean active,
         UserResponse user) {

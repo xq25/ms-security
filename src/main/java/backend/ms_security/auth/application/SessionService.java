@@ -26,21 +26,6 @@ public class SessionService {
         return session;
     }
 
-    public Session create(Session newSession) {
-        return this.theSessionRepository.save(newSession);
-    }
-
-    public Session update(String id, Session newSession) {
-        Session actual = this.theSessionRepository.findById(id).orElse(null);
-        if (actual == null) throw new NotFoundException("Sesión no encontrada");
-        actual.setToken(newSession.getToken());
-        actual.setExpiration(newSession.getExpiration());
-        actual.setCode2FA(newSession.getCode2FA());
-        actual.setUser(newSession.getUser());
-        actual.setActive(newSession.isActive());
-        this.theSessionRepository.save(actual);
-        return actual;
-    }
 
     public void delete(String id) {
         Session session = this.theSessionRepository.findById(id).orElse(null);
@@ -48,11 +33,4 @@ public class SessionService {
         this.theSessionRepository.delete(session);
     }
 
-    public boolean invalidateSession(String id) {
-        Session theSession = this.theSessionRepository.findById(id).orElse(null);
-        if (theSession == null) return false;
-        theSession.setActive(false);
-        this.theSessionRepository.save(theSession);
-        return true;
-    }
 }

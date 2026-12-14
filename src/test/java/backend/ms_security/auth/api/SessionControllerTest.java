@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Caracterización HTTP de /api/sessions (fase 2, ADR-005): controlador y servicio reales, repositorio simulado.
- * Que estas respuestas lleven token y código 2FA es S-9 y lo fija ApiExposureTest.
+ * S-9 corregido (ADR-015): sin token ni código 2FA, y sin POST ni PUT; ApiExposureTest lo revisa también.
  */
 class SessionControllerTest {
 
@@ -47,7 +47,9 @@ class SessionControllerTest {
         mockMvc.perform(get("/api/sessions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Sesiones obtenidas correctamente"))
-                .andExpect(jsonPath("$.data[0].id").value("s-1"));
+                .andExpect(jsonPath("$.data[0].id").value("s-1"))
+                .andExpect(jsonPath("$.data[0].token").doesNotExist())
+                .andExpect(jsonPath("$.data[0].code2FA").doesNotExist());
     }
 
     @Test
@@ -64,26 +66,13 @@ class SessionControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/sessions → 201")
-    void crear() throws Exception {
+    @DisplayName("S-9: POST y PUT /api/sessions ya no existen (405); no se guarda nada")
+    void sinCrearNiEditar() throws Exception {
         mockMvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.message").value("Sesión creada correctamente"))
-                .andExpect(jsonPath("$.data.token").value("t"));
-    }
-
-    @Test
-    @DisplayName("PUT /api/sessions/{id} → 200 / 404")
-    void actualizar() throws Exception {
-        when(sessionRepository.findById("s-1")).thenReturn(Optional.of(new Session("s-1")));
+                .andExpect(status().isMethodNotAllowed());
         mockMvc.perform(put("/api/sessions/s-1").contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Sesión actualizada correctamente"))
-                .andExpect(jsonPath("$.data.active").value(true));
-        mockMvc.perform(put("/api/sessions/x").contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Sesión no encontrada"));
+                .andExpect(status().isMethodNotAllowed());
+        verify(sessionRepository, never()).save(any());
     }
 
     @Test

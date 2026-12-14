@@ -33,8 +33,8 @@ class SessionServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO S-9: find y findById devuelven las sesiones con token y código 2FA")
-    void consultasConSecretos() {
+    @DisplayName("find y findById devuelven la sesión del dominio; el controlador la responde sin secretos (S-9, SessionSummary)")
+    void consultas() {
         when(sessionRepository.findAll()).thenReturn(List.of(session()));
         when(sessionRepository.findById("s-1")).thenReturn(Optional.of(session()));
 
@@ -50,38 +50,7 @@ class SessionServiceTest {
         when(sessionRepository.findById("x")).thenReturn(Optional.empty());
 
         assertNotFound("Sesión no encontrada", () -> sessionService.findById("x"));
-        assertNotFound("Sesión no encontrada", () -> sessionService.update("x", new Session()));
         assertNotFound("Sesión no encontrada", () -> sessionService.delete("x"));
-        assertFalse(sessionService.invalidateSession("x"));
-    }
-
-    @Test
-    @DisplayName("create guarda la sesión tal cual")
-    void create() {
-        Session nueva = session();
-        when(sessionRepository.save(nueva)).thenReturn(nueva);
-
-        Session response = sessionService.create(nueva);
-
-        assertSame(nueva, response);
-    }
-
-    @Test
-    @DisplayName("update reemplaza token, vencimiento, código, usuario y estado")
-    void update() {
-        Session actual = session();
-        when(sessionRepository.findById("s-1")).thenReturn(Optional.of(actual));
-        Session body = new Session(null, "otro-jwt", null, "999999", null);
-        body.setActive(false);
-
-        sessionService.update("s-1", body);
-
-        assertEquals("otro-jwt", actual.getToken());
-        assertNull(actual.getExpiration());
-        assertEquals("999999", actual.getCode2FA());
-        assertNull(actual.getUser());
-        assertFalse(actual.isActive());
-        verify(sessionRepository).save(actual);
     }
 
     @Test
@@ -94,14 +63,4 @@ class SessionServiceTest {
         verify(sessionRepository).delete(actual);
     }
 
-    @Test
-    @DisplayName("invalidateSession marca la sesión inactiva y la guarda")
-    void invalidate() {
-        Session actual = session();
-        when(sessionRepository.findById("s-1")).thenReturn(Optional.of(actual));
-
-        assertTrue(sessionService.invalidateSession("s-1"));
-        assertFalse(actual.isActive());
-        verify(sessionRepository).save(actual);
-    }
 }

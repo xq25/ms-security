@@ -1,5 +1,8 @@
 package backend.ms_security.auth.application;
 
+import backend.ms_security.auth.application.port.out.SessionRepository;
+import backend.ms_security.auth.application.port.out.TokenVerifier;
+import backend.ms_security.auth.domain.Session;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -7,40 +10,61 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import java.util.Optional;
 
-/** Antes: SecurityServiceTest.Logout. La invalidación en sí se prueba en SessionServiceTest. */
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/** ADR-015, S-16: el logout cierra solo la sesión del token que llega. */
 @ExtendWith(MockitoExtension.class)
 class LogoutTest {
 
-    @Mock private SessionService sessionService;
+    @Mock private TokenVerifier tokenVerifier;
+    @Mock private SessionRepository sessionRepository;
     @InjectMocks private Logout logout;
 
-    @Test
-    @DisplayName("marca la sesión como inactiva a partir de su id")
-    void invalidaLaSesion() {
-        when(sessionService.invalidateSession("s-1")).thenReturn(true);
-
-        assertTrue(logout.logout("s-1"));
+    private Session session(String token, boolean active) {
+        Session session = new Session("s-1", token, null, null, null);
+        session.setActive(active);
+        return session;
     }
 
     @Test
-    @DisplayName("devuelve false si la sesión no existe")
-    void sesionInexistente() {
-        when(sessionService.invalidateSession("s-x")).thenReturn(false);
+    @DisplayName("cierra la sesión del token: la marca inactiva y la guarda")
+    void cierraLaPropia() {
+        Session session = session("jwt-ana", true);
+        when(tokenVerifier.sessionIdFrom("jwt-ana")).thenReturn(Optional.of("s-1"));
+        when(sessionRepository.findById("s-1")).thenReturn(Optional.of(session));
 
-        assertFalse(logout.logout("s-x"));
+        assertTrue(logout.logout("jwt-ana"));
+        assertFalse(session.isActive());
+        verify(sessionRepository).save(session);
     }
 
     @Test
-    @DisplayName("B-7 corregido: sin id (o vacío) responde 400 y no consulta; antes findById(null) respondía 500")
-    void sinId() {
-        assertInvalidRequest("El id de la sesión es obligatorio", () -> logout.logout(null));
-        assertInvalidRequest("El id de la sesión es obligatorio", () -> logout.logout("  "));
-        verifyNoInteractions(sessionService);
+    @DisplayName("sin token, o con un token inválido o vencido: false y no toca nada")
+    void sinToken() {
+        when(tokenVerifier.sessionIdFrom("basura")).thenReturn(Optional.empty());
+
+        assertFalse(logout.logout(null));
+        assertFalse(logout.logout("  "));
+        assertFalse(logout.logout("basura"));
+        verifyNoInteractions(sessionRepository);
+    }
+
+    @Test
+    @DisplayName("sesión ya cerrada, inexistente o con otro token guardado: false y no guarda")
+    void noEsLaSesionDelToken() {
+        when(tokenVerifier.sessionIdFrom(any())).thenReturn(Optional.of("s-1"));
+        when(sessionRepository.findById("s-1"))
+                .thenReturn(Optional.of(session("jwt-ana", false)))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(session("otro-jwt", true)));
+
+        assertFalse(logout.logout("jwt-ana"));
+        assertFalse(logout.logout("jwt-ana"));
+        assertFalse(logout.logout("jwt-ana"));
+        verify(sessionRepository, never()).save(any());
     }
 }
