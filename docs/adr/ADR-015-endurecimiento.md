@@ -27,13 +27,15 @@
 
 ### S-10. `secretKey` entre servicios
 - Se compara en tiempo constante (`MessageDigest.isEqual`).
-- El valor sale de una variable de entorno o secreto; se quitan los valores por defecto de los archivos versionados. Si falta, el servicio no arranca.
+- El valor sale de una variable de entorno o secreto (`MS_SECRET_KEY`); ningún archivo versionado lo trae. Si falta o está vacío, el servicio no arranca y dice qué variable configurar (antes arrancaba y respondía 401 a todo, `fix/f7-secreto-y-limites`).
 - El valor no cambia: ms-clasificator no se entera (plan, 7.1, condición 7).
 - nginx no publica `getway/security/api/**` hacia el exterior.
 
 ### S-12. Límite de intentos
 - En nginx (`limit_req`), sin dependencias: `login`, `login/oauth/**`, `validateCode2FA`, `reset-password`, `get-temporal-session` y `register`, por IP.
 - **Nunca** sobre `authorize`, `permissions-validation` ni `getway/**`: ms-clasificator llama a `authorize` en cada petición (plan, 7.1, condición 5).
+- Valores iniciales (2026-12-13): 10 peticiones por minuto por IP, con margen de 5; se ajustan al probar. Al pasarlo nginx responde `429` con el mismo formato `ApiResponse` (`{success:false, message}`), para que el front muestre el mensaje.
+- La configuración está en [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-12.
 - El límite por sesión del 2FA está en [ADR-014](ADR-014-autenticacion-y-sesiones.md).
 
 ### S-13. Rutas inexistentes que llama el front

@@ -29,15 +29,23 @@ public class InternalController {
 
     private final String SECRET_KEY_ACCESS;
 
+    /**
+     * @throws IllegalStateException si ms.secret.key falta o está vacía (ADR-015, S-10): el servicio no arranca, en lugar
+     *                               de arrancar y responder 401 a todas las llamadas de ms-clasificator
+     */
     public InternalController(InternalService internalService,
-            @Value("${ms.secret.key}") String SECRET_KEY_ACCESS) {
+            @Value("${ms.secret.key:}") String SECRET_KEY_ACCESS) {
+        if (SECRET_KEY_ACCESS == null || SECRET_KEY_ACCESS.isBlank()) {
+            throw new IllegalStateException("ms.secret.key es obligatoria: es el secreto que comparte ms-clasificator para"
+                    + " las rutas internas. Configúralo con la variable de entorno MS_SECRET_KEY (el mismo valor en ambos servicios)");
+        }
         this.internalService = internalService;
         this.SECRET_KEY_ACCESS = SECRET_KEY_ACCESS;
     }
 
     // Comparación en tiempo constante (ADR-015, S-10).
     private boolean isInvalidSecret(String secretKey) {
-        if (secretKey == null || SECRET_KEY_ACCESS == null) {
+        if (secretKey == null) {
             return true;
         }
         return !MessageDigest.isEqual(
