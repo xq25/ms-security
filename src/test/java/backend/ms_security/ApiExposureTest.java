@@ -161,7 +161,7 @@ class ApiExposureTest {
     void sesionesDeAuth() throws Exception {
         when(verifySecondFactor.verify("001234", "s-1")).thenReturn(Optional.of(session));
         when(resetPassword.openTemporalSession("reset-token")).thenReturn(Optional.of(session));
-        when(registerUser.register(any(User.class))).thenReturn(session);
+        when(registerUser.register(any(User.class), any())).thenReturn(session);
 
         assertSinContrasena(put("/api/public/security/validateCode2FA").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"code2FA\":\"001234\",\"sessionId\":\"s-1\"}"));

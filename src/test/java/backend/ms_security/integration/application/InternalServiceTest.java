@@ -3,6 +3,7 @@ package backend.ms_security.integration.application;
 import backend.ms_security.access.application.DefaultRoles;
 import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.application.port.out.RoleRepository;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.domain.exception.ConflictException;
@@ -38,13 +39,14 @@ class InternalServiceTest {
     @Mock private RoleRepository roleRepository;
     @Mock private UserRepository userRepository;
     @Mock private UserRoleService userRoleService;
+    @Mock private UserRoleRepository userRoleRepository;
     private InternalService internalService;
 
     private final User user = new User("u-1", "Ana", "ana@test.local", "hash");
 
     @BeforeEach
     void setUp() {
-        internalService = new InternalService(new DefaultRoles(roleRepository, "patient", "doctor"), userRepository, userRoleService);
+        internalService = new InternalService(new DefaultRoles(roleRepository, "patient", "doctor"), userRoleRepository, userRepository, userRoleService);
     }
 
     @Nested
@@ -81,6 +83,18 @@ class InternalServiceTest {
             when(roleRepository.findByName("doctor")).thenReturn(Optional.empty());
 
             assertInvalidRequest("Rol no permitido", () -> internalService.assignDefaultRole("u-1", "doctor"));
+            verifyNoInteractions(userRoleService);
+        }
+
+        @Test
+        @DisplayName("ADR-016: idempotente; si ya tiene el rol responde la asignación que existe y no la repite")
+        void yaLoTiene() {
+            UserRole existing = new UserRole(user, patientRole);
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+            when(userRoleRepository.findByUserIdAndRoleId("u-1", PATIENT_ROLE_ID)).thenReturn(Optional.of(existing));
+
+            assertSame(existing, internalService.assignDefaultRole("u-1", "patient"));
             verifyNoInteractions(userRoleService);
         }
 

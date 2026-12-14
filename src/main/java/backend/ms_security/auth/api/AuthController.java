@@ -50,7 +50,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<SessionResponse>> registerWithDefaultRole(@RequestBody RegisterRequest registerRequest) {
         // registerRequest.getDefaultRoleId() se acepta por compatibilidad con el front, pero se ignora (ADR-014, S-1).
         // Los errores (InvalidRequestException) responden 400 en el GlobalExceptionHandler.
-        Session session = this.registerUser.register(registerRequest.getUser());
+        Session session = this.registerUser.register(registerRequest.getUser(), registerRequest.getPatient());
         return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(session), "Usuario registrado correctamente con role por defecto"));
     }
 

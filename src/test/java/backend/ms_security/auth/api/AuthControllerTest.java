@@ -7,6 +7,7 @@ import backend.ms_security.auth.application.RegisterUser;
 import backend.ms_security.auth.application.ResetPassword;
 import backend.ms_security.auth.application.VerifySecondFactor;
 import backend.ms_security.shared.domain.exception.UnauthorizedException;
+import backend.ms_security.auth.domain.PatientData;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.api.GlobalExceptionHandler;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
@@ -57,28 +58,31 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("register, S-1: el defaultRoleId del cliente se acepta pero se ignora; el caso de uso no lo recibe")
+    @DisplayName("register, S-1 y ADR-016: pasa el usuario y el paciente; el defaultRoleId del cliente se acepta pero se ignora")
     void registerIgnoraElRolDelCliente() throws Exception {
-        when(registerUser.register(any(User.class))).thenReturn(new Session());
+        when(registerUser.register(any(User.class), any())).thenReturn(new Session());
 
         mockMvc.perform(post("/api/public/security/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"user\":{\"name\":\"Ana\",\"email\":\"ana@test.local\",\"password\":\"Clave123\"},"
+                                + "\"patient\":{\"document\":\"CC10203040\",\"dob\":\"2000-01-31\",\"sex\":\"F\"},"
                                 + "\"defaultRoleId\":\"id-del-rol-admin\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Usuario registrado correctamente con role por defecto"));
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(registerUser).register(captor.capture());
+        ArgumentCaptor<PatientData> patient = ArgumentCaptor.forClass(PatientData.class);
+        verify(registerUser).register(captor.capture(), patient.capture());
         assertEquals("ana@test.local", captor.getValue().getEmail());
+        assertEquals(new PatientData("CC10203040", "2000-01-31", "F"), patient.getValue());
         verifyNoMoreInteractions(registerUser);
     }
 
     @Test
     @DisplayName("register: si falla responde 400 con el mensaje del caso de uso")
     void registerFallo() throws Exception {
-        when(registerUser.register(any(User.class))).thenThrow(new InvalidRequestException("El correo ya está registrado"));
+        when(registerUser.register(any(User.class), any())).thenThrow(new InvalidRequestException("El correo ya está registrado"));
 
         mockMvc.perform(post("/api/public/security/register")
                         .contentType(MediaType.APPLICATION_JSON)

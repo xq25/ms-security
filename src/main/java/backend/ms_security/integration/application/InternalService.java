@@ -2,6 +2,7 @@ package backend.ms_security.integration.application;
 
 import backend.ms_security.access.application.DefaultRoles;
 import backend.ms_security.access.application.UserRoleService;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.shared.domain.exception.DomainException;
@@ -24,14 +25,18 @@ public class InternalService {
 
     private final DefaultRoles defaultRoles;
 
+    private final UserRoleRepository userRoleRepository;
+
     private final UserRepository userRepository;
 
     private final UserRoleService userRoleService;
 
     public InternalService(DefaultRoles defaultRoles,
+            UserRoleRepository userRoleRepository,
             UserRepository userRepository,
             UserRoleService userRoleService) {
         this.defaultRoles = defaultRoles;
+        this.userRoleRepository = userRoleRepository;
         this.userRepository = userRepository;
         this.userRoleService = userRoleService;
     }
@@ -49,7 +54,8 @@ public class InternalService {
     }
 
     /**
-     * Asigna uno de los roles por defecto ("doctor" o "patient", sin distinguir mayúsculas).
+     * Asigna uno de los roles por defecto ("doctor" o "patient", sin distinguir mayúsculas). Si ya lo tiene, responde la
+     * asignación que existe (ADR-016).
      *
      * @throws InvalidRequestException (400) en cualquier error: usuario inexistente, rol no permitido o el error de
      *                                 UserRoleService. El contrato con ms-clasificator responde 400 en todos los casos.
@@ -60,6 +66,11 @@ public class InternalService {
         }
 
         Role role = this.defaultRoles.find(roleKey).orElseThrow(() -> new InvalidRequestException("Rol no permitido"));
+        // ADR-016: idempotente. Si ya lo tiene (por ejemplo, patient desde el registro), responde la asignación que existe.
+        Optional<UserRole> current = this.userRoleRepository.findByUserIdAndRoleId(userId, role.getId());
+        if (current.isPresent()) {
+            return current.get();
+        }
         log.debug("Validaciones exitosas");
 
         try {
