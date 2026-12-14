@@ -6,6 +6,12 @@ import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.application.port.out.NotificationSender;
+import backend.ms_security.access.application.port.out.UserRoleRepository;
+import backend.ms_security.auth.application.port.out.PatientRegistrar;
+import backend.ms_security.auth.domain.PatientData;
+import backend.ms_security.shared.domain.exception.InvalidRequestException;
+import org.mockito.InOrder;
+import java.util.List;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.shared.domain.exception.ConflictException;
@@ -22,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,6 +52,10 @@ class RegisterUserTest {
     @Mock private ProfileService profileService;
     @Mock private SessionStarter sessionStarter;
     @Mock private NotificationSender notificationSender;
+    @Mock private PatientRegistrar patientRegistrar;
+    @Mock private UserRoleRepository userRoleRepository;
+
+    private final PatientData patient = new PatientData("CC10203040", "2000-01-31", "F");
 
     private RegisterUser registerUser;
     private User newUser;
@@ -54,7 +65,7 @@ class RegisterUserTest {
     @BeforeEach
     void setUp() {
         registerUser = new RegisterUser(userRepository, new DefaultRoles(roleRepository, "patient", "doctor"), userService,
-                userRoleService, profileService, sessionStarter, notificationSender);
+                userRoleService, profileService, sessionStarter, notificationSender, patientRegistrar, userRoleRepository);
         newUser = new User(null, "Ana", EMAIL, "Clave123");
         storedUser = new User(USER_ID, "Ana", EMAIL, "hash");
     }
@@ -72,19 +83,22 @@ class RegisterUserTest {
     @Test
     @DisplayName("ADR-019: sin los datos del usuario ({\"user\"} ausente) responde 400; antes, 500")
     void sinUsuario() {
-        assertInvalidRequest("Faltan los datos del usuario", () -> registerUser.register(null));
+        assertInvalidRequest("Faltan los datos del usuario", () -> registerUser.register(null, patient));
         verifyNoInteractions(userService, userRepository);
     }
 
     @Test
-    @DisplayName("crea usuario, rol, perfil y sesión activa, envía la bienvenida y devuelve la sesión")
+    @DisplayName("ADR-016: crea usuario, rol, paciente en ms-clasificator, perfil y sesión activa, en ese orden; envía la bienvenida")
     void registroCorrecto() {
         Session session = stubSuccessfulRegister();
 
-        assertSame(session, registerUser.register(newUser));
+        assertSame(session, registerUser.register(newUser, patient));
 
-        verify(profileService).createEmptyFor(storedUser);
-        verify(sessionStarter).startActive(storedUser);
+        InOrder order = inOrder(userRoleService, patientRegistrar, profileService, sessionStarter);
+        order.verify(userRoleService).addUserRole(USER_ID, ROLE_ID);
+        order.verify(patientRegistrar).register(USER_ID, patient);
+        order.verify(profileService).createEmptyFor(storedUser);
+        order.verify(sessionStarter).startActive(storedUser);
         verify(notificationSender).send(eq(EMAIL), contains("Gracias por registrarte"));
     }
 
@@ -94,7 +108,7 @@ class RegisterUserTest {
         Session session = stubSuccessfulRegister();
         doThrow(new ExternalServiceException("caído")).when(notificationSender).send(eq(EMAIL), anyString());
 
-        assertSame(session, registerUser.register(newUser));
+        assertSame(session, registerUser.register(newUser, patient));
     }
 
     @Test
@@ -102,7 +116,7 @@ class RegisterUserTest {
     void asignaSiempreElRolDeLaConfiguracion() {
         stubSuccessfulRegister();
 
-        registerUser.register(newUser);
+        registerUser.register(newUser, patient);
 
         verify(roleRepository).findByName("patient");
         verify(userRoleService).addUserRole(USER_ID, ROLE_ID);
@@ -114,7 +128,7 @@ class RegisterUserTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(roleRepository.findByName("patient")).thenReturn(Optional.empty());
 
-        assertInvalidRequest("No se encontró el rol por defecto: patient", () -> registerUser.register(newUser));
+        assertInvalidRequest("No se encontró el rol por defecto: patient", () -> registerUser.register(newUser, patient));
         verify(userService, never()).create(any());
     }
 
@@ -124,7 +138,7 @@ class RegisterUserTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
         when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
 
-        assertInvalidRequest("El correo ya está registrado", () -> registerUser.register(newUser));
+        assertInvalidRequest("El correo ya está registrado", () -> registerUser.register(newUser, patient));
         verify(userService, never()).create(any());
         verifyNoInteractions(sessionStarter, notificationSender);
     }
@@ -138,8 +152,50 @@ class RegisterUserTest {
         when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenThrow(new ConflictException("El usuario ya tiene asignado este rol"));
 
         assertInvalidRequest("Usuario registrado pero no se pudo asignar el rol por defecto: El usuario ya tiene asignado este rol",
-                () -> registerUser.register(newUser));
+                () -> registerUser.register(newUser, patient));
         verify(userService).create(newUser);
         verifyNoInteractions(profileService, sessionStarter);
+    }
+
+    @Test
+    @DisplayName("ADR-016: sin los datos del paciente responde 400 y no crea nada")
+    void sinPaciente() {
+        assertInvalidRequest("Faltan los datos del paciente", () -> registerUser.register(newUser, null));
+        verifyNoInteractions(userService, patientRegistrar);
+    }
+
+    @Test
+    @DisplayName("ADR-016: si ms-clasificator rechaza el paciente, borra el usuario y su rol y responde su motivo (400)")
+    void pacienteRechazado() {
+        stubHastaElRol();
+        List<UserRole> roles = List.of(new UserRole(storedUser, patientRole));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(roles);
+        doThrow(new InvalidRequestException("Ya existe un paciente con el documento: CC10203040"))
+                .when(patientRegistrar).register(USER_ID, patient);
+
+        assertInvalidRequest("Ya existe un paciente con el documento: CC10203040", () -> registerUser.register(newUser, patient));
+        verify(userRoleRepository).deleteAll(roles);
+        verify(userRepository).delete(storedUser);
+        verifyNoInteractions(profileService, sessionStarter, notificationSender);
+    }
+
+    @Test
+    @DisplayName("ADR-016: si ms-clasificator no responde, borra el usuario y responde 503")
+    void clasificadorCaido() {
+        stubHastaElRol();
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of());
+        doThrow(new ExternalServiceException("No fue posible completar el registro. Intenta más tarde."))
+                .when(patientRegistrar).register(USER_ID, patient);
+
+        assertUnavailable("No fue posible completar el registro. Intenta más tarde.", () -> registerUser.register(newUser, patient));
+        verify(userRepository).delete(storedUser);
+        verifyNoInteractions(profileService, sessionStarter);
+    }
+
+    private void stubHastaElRol() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+        when(userService.create(newUser)).thenReturn(storedUser);
+        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenReturn(new UserRole(storedUser, patientRole));
     }
 }
