@@ -64,6 +64,7 @@ Lo que las pruebas automáticas no cubren porque necesita los servicios reales: 
 | Z-19 | Límite de intentos en nginx (I-12) | En Docker, 16 `POST /api/security/api/public/security/login` seguidos desde la misma IP; luego navegar el front como doctor | Los primeros 15 responden como siempre y el siguiente `429` con `ApiResponse`; `authorize` y el resto de la API no se limitan | `fix/f7-secreto-y-limites` | Pendiente |
 | Z-20 | Enlace del correo de recuperar contraseña (B-2) | En Docker, pedir recuperar la contraseña desde el front | El correo trae `http://localhost/reset-password?token=…` (o `FRONT_URL`) y el enlace abre la pantalla de cambio | `fix/f7-pendientes` | Pendiente |
 | Z-21 | Rol repetido a un usuario (B-4) | Desde la pantalla de usuarios, agregar a un usuario un rol que ya tiene | `409` con "El usuario ya tiene asignado este rol"; el front muestra ese mensaje en su alerta de error | `fix/f7-pendientes` | OK por la API en local (2026-12-14): `409` con el mensaje. Falta desde la pantalla del front |
+| Z-22 | Error inesperado con ApiResponse (D-10) | En Docker, provocar un error interno (por ejemplo, detener Mongo y pedir `GET /api/roles` con un token válido); luego un método no permitido (`POST /api/sessions`) | 500 `{success:false, message:"Ocurrió un error inesperado. Intenta de nuevo más tarde."}` sin detalles internos, y la traza en el log; el 405 sigue siendo 405 | `fix/d10-errores-inesperados` | Pendiente |
 
 ## Persistencia
 
