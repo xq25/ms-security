@@ -47,7 +47,7 @@ class ResetPasswordTest {
     @BeforeEach
     void setUp() {
         resetPassword = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionRepository, sessionStarter,
-                notificationSender, 300_000L);
+                notificationSender, 300_000L, "http://localhost:4200");
         storedUser = new User("u-1", "Ana", EMAIL, "hash");
     }
 
@@ -78,14 +78,27 @@ class ResetPasswordTest {
         }
 
         @Test
-        @DisplayName("BUG CONOCIDO B-2: el enlace apunta siempre a http://localhost:4200")
-        void enlaceFijoALocalhost() {
+        @DisplayName("B-2 corregido: el enlace usa la URL del front de la configuración (por defecto, localhost:4200)")
+        void enlaceDeLaConfiguracion() {
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
             when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
 
             resetPassword.request(EMAIL);
 
             verify(notificationSender).send(eq(EMAIL), contains("http://localhost:4200/reset-password?token=reset-token"));
+        }
+
+        @Test
+        @DisplayName("B-2: la URL pública del front se recorta y sin barra final (por ejemplo, la de Docker o producción)")
+        void enlaceConOtraUrl() {
+            ResetPassword enProduccion = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionRepository,
+                    sessionStarter, notificationSender, 300_000L, " https://app.ejemplo.org/ ");
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+            when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
+
+            enProduccion.request(EMAIL);
+
+            verify(notificationSender).send(eq(EMAIL), contains("https://app.ejemplo.org/reset-password?token=reset-token"));
         }
 
         @Test

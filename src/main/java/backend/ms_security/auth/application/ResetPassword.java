@@ -25,7 +25,6 @@ public class ResetPassword {
     private static final Logger log = LoggerFactory.getLogger(ResetPassword.class);
 
     // BUG CONOCIDO B-2: el enlace apunta siempre al front local.
-    private static final String RESET_LINK = "http://localhost:4200/reset-password?token=";
 
     private final UserRepository userRepository;
     private final TokenIssuer tokenIssuer;
@@ -34,6 +33,8 @@ public class ResetPassword {
     private final SessionStarter sessionStarter;
     private final NotificationSender notificationSender;
     private final long resetTokenExpiration;
+    // B-2: URL pública del front (app.front.url), sin la barra final
+    private final String resetLink;
 
     public ResetPassword(UserRepository userRepository,
             TokenIssuer tokenIssuer,
@@ -41,7 +42,8 @@ public class ResetPassword {
             SessionRepository sessionRepository,
             SessionStarter sessionStarter,
             NotificationSender notificationSender,
-            @Value("${rest.expiration}") long resetTokenExpiration) {
+            @Value("${rest.expiration}") long resetTokenExpiration,
+            @Value("${app.front.url:http://localhost:4200}") String frontUrl) {
         this.userRepository = userRepository;
         this.tokenIssuer = tokenIssuer;
         this.tokenVerifier = tokenVerifier;
@@ -49,6 +51,7 @@ public class ResetPassword {
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
         this.resetTokenExpiration = resetTokenExpiration;
+        this.resetLink = frontUrl.trim().replaceAll("/+$", "") + "/reset-password?token=";
     }
 
     /**
@@ -63,7 +66,7 @@ public class ResetPassword {
             String body = "Hola " + user.getName() + ",\n\n"
                     + "Recibimos una solicitud para restablecer tu contraseña.\n"
                     + "Haz clic en el siguiente enlace para continuar:\n\n"
-                    + RESET_LINK + resetToken + "\n\n"
+                    + this.resetLink + resetToken + "\n\n"
                     + "⚠️ Este enlace expira en 5 minutos.\n\n"
                     + "Si no solicitaste esto, ignora este mensaje.\n\n"
                     + "El equipo de MS Security";
