@@ -35,6 +35,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [021](ADR-021-dueno-de-las-fotos.md) | Dueño de las fotos (P-7, B-5, B-9, B-10) | Aceptado | Usuarios / Seguridad |
 | [022](ADR-022-borrar-un-usuario-con-todo-lo-suyo.md) | Borrar un usuario con todo lo suyo (B-11) | Aceptado | Usuarios / Persistencia |
 | [023](ADR-023-referencias-en-bloque.md) | Leer las referencias en bloque (R-1) | Aceptado | Persistencia / Rendimiento |
+| [024](ADR-024-errores-inesperados.md) | Errores inesperados con ApiResponse (D-10) | Aceptado | API |
 
 ## Plantilla
 
