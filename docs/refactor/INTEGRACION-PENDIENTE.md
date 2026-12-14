@@ -18,6 +18,40 @@ Cambios que hacen falta **fuera de ms-security** para que todo quede enlazado de
   2. Lo que espera una fase de ms-security: F-3 y F-5.
   3. Lo que espera una decisión conjunta: C-1, C-2, C-3 y F-6.
 
+## I-12. Límite de intentos en nginx
+
+Va en `nginx/nginx.conf`, que nginx carga dentro de `http {}` (`conf.d/default.conf`). `limit_req_zone` va fuera del `server`; la `location` y la respuesta, dentro, antes de `location /api/security/`. La `location` con expresión regular tiene prioridad sobre la de prefijo, así que el resto de `/api/security/` no cambia.
+
+```nginx
+# Fuera de server {}: una zona por IP, 10 peticiones por minuto (ADR-015, S-12)
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+
+server {
+    # … lo de hoy …
+
+    # Solo las rutas públicas de autenticación. Nunca authorize, permissions-validation ni getway:
+    # ms-clasificator llama a authorize en cada petición.
+    location ~ ^/api/security/api/public/security/(login|login/oauth/(google|github|microsoft)|validateCode2FA|reset-password|get-temporal-session|register)$ {
+        limit_req        zone=auth burst=5 nodelay;
+        limit_req_status 429;
+        error_page       429 = @demasiados_intentos;
+
+        rewrite ^/api/security/(.*)$ /$1 break;
+        proxy_pass       http://ms-security:8080;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Host           $host;
+        proxy_set_header X-Real-IP      $remote_addr;
+    }
+
+    # 429 con el formato ApiResponse, para que el front muestre el mensaje (F-13)
+    location @demasiados_intentos {
+        default_type application/json;
+        charset      utf-8;
+        return 429 '{"success":false,"message":"Demasiados intentos. Espera un momento e inténtalo de nuevo"}';
+    }
+}
+```
+
 ## Cómo se mantiene
 
 - Cada PR de ms-security que obligue a cambiar otro repositorio agrega su fila aquí, en el mismo PR. Lo mismo si encuentra algo roto del otro lado.
@@ -41,6 +75,7 @@ Cambios que hacen falta **fuera de ms-security** para que todo quede enlazado de
 | F-10 | Preguntar los permisos con la URL real, con sus ids (ADR-013: `?` ya no es un hueco). `clinicalRecords/list/list.component.ts:85-86`: `PUT`/`DELETE /api/clinical-records/{id de la historia}` en lugar de `/api/clinical-records/?`; `panel.component.ts:123`: `GET /api/image-diagnostics/doctor/{doctorId}` en lugar de `/doctor/?`; y el comentario de `PermissionRequirement` (`permission-check.service.ts:8`) pasa a "URL real, con los ids" | Un estándar para todo (ADR-013): el permiso se escribe `{id}` y la pregunta lleva la URL real. Mientras tanto esos botones de historias y la sección de clasificaciones del panel no aparecen | `feat/f6-permisos-por-patron` y `feat/f6-script-inicializacion` | Ninguno | Pendiente |
 | F-11 | Pantalla de roles (`pages/ms-security/roles/list/list.component.ts`): validar el nombre como lo hace el servidor (`Validators.pattern('^[a-z0-9]+(-[a-z0-9]+)*$')`, minúsculas sin tildes ni espacios, con guiones entre palabras); en los `error` de crear, actualizar y borrar (líneas 234, 243 y 276), mostrar `err.error.message` en lugar del mensaje genérico; y no ofrecer borrar ni cambiar el nombre de `patient`, `doctor`, `admin`, `security-admin` y `catalog-admin` | ADR-010 §2 y §4, S-15: el servidor responde 400 a un nombre inválido y 409 a un repetido o a un rol del sistema. Hoy el formulario acepta `Médico Jefe` y el usuario solo ve "Error al crear rol" | `feat/f6-roles-del-sistema` | Ninguno | Pendiente |
 | F-12 | Logout (`services/ms-security/security.ts:71`): leer `session.token` antes de borrar el `localStorage` y enviarlo en `Authorization: Bearer …` en el `PUT /api/public/security/logout` (hoy se borra primero y el interceptor ya no lo adjunta). El cuerpo `{id}` puede quedarse o quitarse | ADR-015, S-16: el logout cierra la sesión del token. Sin él responde 401 y la sesión sigue viva en el servidor hasta que vence el token (1 hora), aunque la pantalla salga igual | `fix/f7-sesiones` | Ninguno | Pendiente |
+| F-13 | Login, OAuth, 2FA, registro y recuperar contraseña: ante un `429` mostrar `err.error.message` ("Demasiados intentos…"), no "Credenciales incorrectas". Se resuelve con F-1 si este lee el mensaje del servidor | ADR-015, S-12: nginx limita los intentos por IP (I-12) | `fix/f7-secreto-y-limites` | I-12 | Pendiente |
 
 ## ms-clasificator
 
@@ -65,3 +100,5 @@ Cambios que hacen falta **fuera de ms-security** para que todo quede enlazado de
 | I-9 | Borrar las sesiones huérfanas (de usuarios que ya no existen): con mongosh, las `session` cuyo `user.$id` no está en `user`. En `db_security` hay 17 (2 activas) al 2026-12-13. Pasa al script de inicialización de la fase 6 | Datos que dejó B-11 antes del arreglo: tokens y códigos 2FA de usuarios borrados ([ADR-022](../adr/ADR-022-borrar-un-usuario-con-todo-lo-suyo.md)) | `fix/b11-borrar-usuario`: ya no se crean | Antes de pasar a `main` | Hecho en `ms-security-refactor` (2026-12-13: 18 borradas); falta el script de la fase 6 y `db_security` si se conserva; desde `feat/f6-script-inicializacion`: `docker/init/limpieza.js` |
 | I-10 | Correr `docker/init/mongo-init.js` sobre la base que use ms-security antes de desplegar este refactor (primero con `DRY_RUN=1`), y `grant-admin.js` si la base es nueva. Si se conserva `db_security`, también `limpieza.js`. Ver `docker/init/README.md` | Los permisos pasan a `{id}` (ADR-013), los roles a minúsculas (ADR-010) y se crean los índices; el código nuevo no reconoce `?` | `feat/f6-script-inicializacion`: hecho en `ms-security-refactor` y probado en una base temporal vacía, ya borrada | Antes de desplegar | Pendiente |
 | I-11 | En cada copia de `src/main/resources/application.properties` (no está versionado y Docker lo empaqueta): `default.role.patient=patient` y `default.role.doctor=doctor`, o quitar esas dos líneas (son el valor por defecto). Con los ObjectId viejos el servicio no arranca: "Faltan roles del sistema: 6a0b…" | ADR-010 §5: los roles por defecto se buscan por nombre | `feat/f6-roles-del-sistema` | Antes de desplegar | Pendiente |
+| I-12 | `nginx.conf`: límite de intentos por IP en las rutas públicas de autenticación de ms-security, con la configuración de la sección [I-12](#i-12-límite-de-intentos-en-nginx). Probarlo con Docker: el intento 16 seguido dentro de un minuto responde `429`, y `authorize` nunca. Ajustar los valores si hace falta | ADR-015, S-12: sin límite, el login, el 2FA, el registro y recuperar contraseña admiten fuerza bruta. ms-security no lleva dependencias nuevas | `fix/f7-secreto-y-limites`: sin cambios en ms-security | Antes de desplegar | Pendiente |
+| I-13 | `MS_SECRET_KEY` con valor en el `.env` de Docker y en cada `application.properties` local (`ms.secret.key`), el mismo que usa ms-clasificator. Sin él, ms-security no arranca | ADR-015, S-10 | `fix/f7-secreto-y-limites` | Antes de desplegar | Pendiente |

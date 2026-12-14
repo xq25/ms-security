@@ -47,7 +47,7 @@ class RolePermissionServiceTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO B-3: addRolePermission no impide asignar dos veces el mismo permiso al rol")
+    @DisplayName("B-3 corregido por el índice rol_permiso_unico: el servicio no consulta antes; la base rechaza el repetido con 409 (IndicesUnicosTest)")
     void asignaSinComprobarDuplicado() {
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
         when(permissionRepository.findById("p-1")).thenReturn(Optional.of(permission));

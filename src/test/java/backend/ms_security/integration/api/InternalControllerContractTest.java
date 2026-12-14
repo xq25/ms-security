@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -173,15 +175,13 @@ class InternalControllerContractTest {
         }
 
         @Test
-        @DisplayName("si la secretKey no está configurada, toda petición responde 401")
-        void sinSecretConfigurada() throws Exception {
-            mockMvc = mockMvcWithSecret(null);
-
-            mockMvc.perform(post(BASE + USER_ID + "/assign-role/doctor").header("secretKey", SECRET))
-                    .andExpect(status().isUnauthorized());
-            mockMvc.perform(get(BASE + USER_ID + "/exist").header("secretKey", SECRET))
-                    .andExpect(status().isUnauthorized());
-            verifyNoInteractions(gatewayService);
+        @DisplayName("S-10: si ms.secret.key falta o está vacía, el servicio no arranca y dice qué variable configurar")
+        void sinSecretConfigurada() {
+            for (String secret : new String[] {null, "", "   "}) {
+                IllegalStateException e = assertThrows(IllegalStateException.class,
+                        () -> new InternalController(gatewayService, secret));
+                assertTrue(e.getMessage().contains("MS_SECRET_KEY"), e.getMessage());
+            }
         }
     }
 
