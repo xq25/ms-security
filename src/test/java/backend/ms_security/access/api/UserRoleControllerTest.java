@@ -97,13 +97,13 @@ class UserRoleControllerTest {
     }
 
     @Test
-    @DisplayName("BUG CONOCIDO B-4: asignar un rol que el usuario ya tiene responde 404 (debería ser 409)")
+    @DisplayName("B-4 corregido: asignar un rol que el usuario ya tiene responde 409")
     void asignarDuplicado() throws Exception {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
         when(roleRepository.findById("r-1")).thenReturn(Optional.of(role));
         when(userRoleRepository.findByUserIdAndRoleId("u-1", "r-1")).thenReturn(Optional.ofNullable(new UserRole(user, role)));
         mockMvc.perform(post("/api/user-role/user/u-1/role/r-1"))
-                .andExpect(status().isNotFound())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("El usuario ya tiene asignado este rol"));
         verify(userRoleRepository, never()).save(any());

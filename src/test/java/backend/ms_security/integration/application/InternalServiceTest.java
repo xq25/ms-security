@@ -5,7 +5,7 @@ import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
-import backend.ms_security.shared.domain.exception.NotFoundException;
+import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,12 +94,12 @@ class InternalServiceTest {
         }
 
         @Test
-        @DisplayName("si el rol ya estaba asignado: 400 con el mensaje de UserRoleService (no el 404 de B-4)")
+        @DisplayName("si el rol ya estaba asignado: 400 con el mensaje de UserRoleService (el contrato con ms-clasificator responde 400; UserRoleService, 409)")
         void yaAsignado() {
             when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
             when(roleRepository.findByName("doctor")).thenReturn(Optional.of(doctorRole));
             when(userRoleService.addUserRole(anyString(), anyString()))
-                    .thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
+                    .thenThrow(new ConflictException("El usuario ya tiene asignado este rol"));
 
             assertInvalidRequest("El usuario ya tiene asignado este rol",
                     () -> internalService.assignDefaultRole("u-1", "doctor"));

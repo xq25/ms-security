@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 
+import static backend.ms_security.support.DomainAssertions.assertConflict;
 import static backend.ms_security.support.DomainAssertions.assertNotFound;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,7 +77,7 @@ class UserRoleServiceTest {
 
         assertNotFound("Usuario no encontrado con ID: x", () -> userRoleService.addUserRole("x", "r-1"));
         assertNotFound("Rol no encontrado con ID: y", () -> userRoleService.addUserRole("u-1", "y"));
-        assertNotFound("El usuario ya tiene asignado este rol", () -> userRoleService.addUserRole("u-1", "r-1"));
+        assertConflict("El usuario ya tiene asignado este rol", () -> userRoleService.addUserRole("u-1", "r-1"));
         verify(userRoleRepository, never()).save(any());
     }
 

@@ -4,6 +4,7 @@ import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
+import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.NotFoundException;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
@@ -51,8 +52,8 @@ public class UserRoleService {
 
         UserRole sameUserRole = this.theUserRoleRepository.findByUserIdAndRoleId(userId, roleId).orElse(null);
         if(sameUserRole != null){
-            // BUG CONOCIDO B-4: es un conflicto (409), pero hoy responde 404. Se mantiene hasta decidir el cambio.
-            throw new NotFoundException("El usuario ya tiene asignado este rol");
+            // B-4: un rol ya asignado es un conflicto (409), no un "no encontrado"
+            throw new ConflictException("El usuario ya tiene asignado este rol");
         }
 
         UserRole newUserRole = this.theUserRoleRepository.save(new UserRole(user, role));

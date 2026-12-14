@@ -8,7 +8,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
-import backend.ms_security.shared.domain.exception.NotFoundException;
+import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.user.application.ProfileService;
 import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.application.port.out.UserRepository;
@@ -135,7 +135,7 @@ class RegisterUserTest {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
         when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
         when(userService.create(newUser)).thenReturn(storedUser);
-        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenThrow(new NotFoundException("El usuario ya tiene asignado este rol"));
+        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenThrow(new ConflictException("El usuario ya tiene asignado este rol"));
 
         assertInvalidRequest("Usuario registrado pero no se pudo asignar el rol por defecto: El usuario ya tiene asignado este rol",
                 () -> registerUser.register(newUser));
