@@ -7,6 +7,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
+import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.domain.Profile;
@@ -46,6 +47,7 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private ProfileRepository profileRepository;
     @Mock private SessionRepository sessionRepository;
+    @Mock private PasswordResetRepository passwordResetRepository;
     @Mock private UserRoleRepository userRoleRepository;
     @Spy  private Pbkdf2PasswordHasher passwordHasher = new Pbkdf2PasswordHasher(1_000);
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
@@ -339,6 +341,7 @@ class UserServiceTest {
             order.verify(profileRepository).delete(profile);
             order.verify(sessionRepository).deleteAll(sessions);
             order.verify(userRepository).delete(stored);
+            verify(passwordResetRepository).discard(USER_ID); // ADR-025
             order.verify(photoService).discardAllOf(USER_ID, "http://x/photos/vieja.png");
         }
 
@@ -599,6 +602,16 @@ class UserServiceTest {
             assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
             assertFalse(reset.isActive());
             verify(sessionRepository).save(reset);
+        }
+
+        @Test
+        @DisplayName("ADR-025: cambiar la contraseña anula el enlace de recuperación pendiente")
+        void anulaElEnlacePendiente() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            verify(passwordResetRepository).discard(USER_ID);
         }
 
         @Test

@@ -6,6 +6,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
+import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
@@ -30,6 +31,7 @@ public class UserService {
     private final UserRepository theUserRepository;
     private final ProfileRepository theProfileRepository;
     private final SessionRepository theSessionRepository;
+    private final PasswordResetRepository thePasswordResetRepository;
     private final UserRoleRepository theUserRoleRepository;
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
@@ -39,6 +41,7 @@ public class UserService {
     public UserService(UserRepository theUserRepository,
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
+            PasswordResetRepository thePasswordResetRepository,
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
             ClinicalRelationChecker clinicalRelationChecker,
@@ -47,6 +50,7 @@ public class UserService {
         this.theUserRepository = theUserRepository;
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
+        this.thePasswordResetRepository = thePasswordResetRepository;
         this.theUserRoleRepository = theUserRoleRepository;
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
@@ -125,6 +129,8 @@ public class UserService {
         actualUser.setPassword(this.passwordHasher.hash(newPassword));
         this.theUserRepository.save(actualUser);
         this.closePasswordResetSession();
+        // ADR-025: un enlace de recuperación pedido antes del cambio ya no sirve
+        this.thePasswordResetRepository.discard(id);
     }
 
     /** Si el cambio llegó por el enlace de recuperar contraseña, esa sesión se cierra: el enlace sirve una vez (S-5). */
@@ -158,7 +164,7 @@ public class UserService {
     }
 
     /**
-     * Borra el usuario con todo lo suyo: roles, perfil, sesiones (B-11) y fotos (ADR-022). Antes comprueba que no
+     * Borra el usuario con todo lo suyo: roles, perfil, sesiones (B-11), enlace de recuperación pendiente (ADR-025) y fotos (ADR-022). Antes comprueba que no
      * tenga relación clínica en ms-clasificator (409, o 503 si no responde: B-1).
      */
     public void delete(String id) {
@@ -174,6 +180,7 @@ public class UserService {
         // B-11: sus sesiones guardan su token y su código 2FA; sin usuario no sirven para nada (ADR-022).
         List<Session> sessions = this.theSessionRepository.findByUserId(id);
         if (sessions != null && !sessions.isEmpty()) this.theSessionRepository.deleteAll(sessions);
+        this.thePasswordResetRepository.discard(id); // ADR-025
         this.theUserRepository.delete(theUser);
         this.photoService.discardAllOf(id, userProfile == null ? null : userProfile.getPhoto());
     }
