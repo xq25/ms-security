@@ -28,6 +28,6 @@
 - **Mantener `register/patient` con `secretKey`.** El front no puede guardar el secreto; tendría que pasar por ms-security igual.
 
 ## Consecuencias
-- El front registra con una sola petición (F-6 en [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md)) y pide fecha de nacimiento y sexo en lugar de los años.
+- El front registra con una sola petición (F-6 en la integración del refactor) y pide fecha de nacimiento y sexo en lugar de los años.
 - Orden de despliegue: ms-security, luego ms-clasificator y luego el front. Mientras tanto el registro del front sigue roto como antes de este ADR.
 - Si el borrado de la compensación falla, queda un usuario sin paciente: se ve en el log ("Registro deshecho" no aparece) y se borra a mano.

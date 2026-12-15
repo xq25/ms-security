@@ -8,7 +8,10 @@
 //   4. índices (I-7, I-8 y los de roles y permisos);
 //   5. informe: lo que hay en la base y no está en el archivo (no se borra).
 //
-// Idempotente: correrlo dos veces no duplica nada. Sin usuarios ni contraseñas (el primer admin: grant-admin.js).
+//   6. administradores fijos (ADR-026): los crea si no existen, con perfil vacío y rol admin.
+//
+// Idempotente: correrlo dos veces no duplica nada. Las contraseñas de los administradores van como hash PBKDF2,
+// nunca en claro; si un administrador ya existe, no se toca su contraseña. Para dar admin a otro usuario: grant-admin.js.
 //
 // Uso (ver docker/init/README.md):
 //   MS_SECURITY_DB=ms-security-refactor mongosh "<uri>" --file docker/init/mongo-init.js
@@ -26,10 +29,13 @@ const CLASS = {
   role: 'backend.ms_security.access.domain.Role',
   permission: 'backend.ms_security.access.domain.Permission',
   rolePermission: 'backend.ms_security.access.domain.RolePermission',
+  user: 'backend.ms_security.user.domain.User',
+  profile: 'backend.ms_security.user.domain.Profile',
+  userRole: 'backend.ms_security.access.domain.UserRole',
 };
 const SYSTEM_ROLES = data.roles.map((r) => r.name);
 const report = { base: target.getName(), simulacro: DRY, roles: [], permisos: { convertidos: 0, creados: 0, actualizados: 0, retirados: 0 },
-  asignaciones: { creadas: 0, quitadas: 0 }, indices: [], avisos: [], fueraDelArchivo: { roles: [], permisos: [] } };
+  asignaciones: { creadas: 0, quitadas: 0 }, administradores: [], indices: [], avisos: [], fueraDelArchivo: { roles: [], permisos: [] } };
 
 const write = (fn) => (DRY ? null : fn());
 const key = (method, url) => method + ' ' + url;
@@ -141,6 +147,34 @@ for (const [collection, keys, options] of INDEXES) {
   } catch (e) {
     report.avisos.push(`${collection}.${options.name}: no se pudo crear (${e.codeName || e.message}); revisar repetidos`);
   }
+}
+
+// ---- 6. Administradores fijos (ADR-026) ----
+// Hash PBKDF2-SHA256 con el formato de Pbkdf2PasswordHasher; la contraseña inicial se entrega aparte.
+const ADMINS = [
+  { name: 'Felipe Buitrago Carmona', email: 'felipe.buitrago@ucaldas.edu.co',
+    password: 'pbkdf2-sha256$600000$M3l7eUV2L/Y2Xz+0hwDXPw==$33RcY3/5rUQYqeZGWDvI6LfhAv14HnpAu1GEYTVBjqw=' },
+  { name: 'Jacobo Quintero Ramirez', email: 'jacobo.quintero54102@ucaldas.edu.co',
+    password: 'pbkdf2-sha256$600000$xNrE3r/xv0cpOEGD1hmLug==$A6sbg1AQe4+LZxIe4yNjmANye+BN3d8RTLGLf/WCEYA=' },
+];
+for (const admin of ADMINS) {
+  const email = admin.email.trim().toLowerCase(); // mismo criterio que ADR-018
+  let user = target.user.findOne({ email });
+  let estado = 'ya existía';
+  if (!user) {
+    const id = new ObjectId();
+    write(() => target.user.insertOne({ _id: id, name: admin.name, email, password: admin.password, _class: CLASS.user }));
+    user = { _id: id };
+    estado = 'creado';
+  }
+  if (estado === 'creado' || !target.profile.findOne({ 'user.$id': user._id })) {
+    write(() => target.profile.insertOne({ user: new DBRef('user', user._id), _class: CLASS.profile }));
+  }
+  if (estado === 'creado' || !target.userRole.findOne({ 'user.$id': user._id, 'role.$id': roleIds.admin })) {
+    write(() => target.userRole.insertOne({ user: new DBRef('user', user._id), role: new DBRef('role', roleIds.admin), _class: CLASS.userRole }));
+    if (estado !== 'creado') estado = 'rol admin asignado';
+  }
+  report.administradores.push(`${email}: ${estado}`);
 }
 
 // ---- 5. Informe ----

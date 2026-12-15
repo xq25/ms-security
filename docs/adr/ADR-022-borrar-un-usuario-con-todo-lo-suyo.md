@@ -14,7 +14,7 @@
 2. **Orden del borrado:** primero la comprobación de relación clínica en ms-clasificator (sin cambios: 409, o 503 si no responde, B-1), y si pasa: roles, perfil, sesiones, usuario y por último las fotos.
 3. **Fotos del usuario:** se borran todas las que subió (su id en el nombre, `PhotoStorage.deleteOwnedBy`) y la de su perfil si es anterior a ADR-021. Si el disco falla, solo queda en el log: el usuario ya está borrado.
 4. **`DELETE /api/profiles/{id}`** borra la foto del perfil, con la regla de ADR-021: si está guardada y no es de otro usuario.
-5. **Datos existentes:** las sesiones huérfanas se borran con mongosh en `ms-security-refactor`; el script de inicialización de la fase 6 y `db_security`, si se conserva, hacen lo mismo ([INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-9).
+5. **Datos existentes:** las sesiones huérfanas se borran con mongosh en `ms-security-refactor`; el script de inicialización de la fase 6 y `db_security`, si se conserva, hacen lo mismo (la integración del refactor, I-9).
 
 ## Alternativas consideradas
 - **Marcar las sesiones inactivas y conservarlas.** Nada las usa como auditoría, y conservarlas mantiene guardados el token y el código 2FA sin motivo.

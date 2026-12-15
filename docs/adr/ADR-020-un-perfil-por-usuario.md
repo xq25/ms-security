@@ -18,7 +18,7 @@ Mismo patrón que [ADR-018](ADR-018-correo-unico-y-normalizado.md):
    - un administrador debe indicar un usuario que exista: sin usuario → **400** "El usuario del perfil es obligatorio"; inexistente → **404** "Usuario no encontrado";
    - si el usuario ya tiene perfil → **409** "El usuario ya tiene un perfil".
 2. **`UserService.addProfile`:** si el usuario ya tiene **otro** perfil → 409, con el mismo mensaje.
-3. **Índice único parcial** sobre `profile.user.$id`, solo para los perfiles con usuario (`removeProfile` deja perfiles sin usuario, y puede haber varios). El adaptador traduce el duplicado a 409. Lo crea quien administra la base y pasa al script de inicialización de la fase 6 ([INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-8).
+3. **Índice único parcial** sobre `profile.user.$id`, solo para los perfiles con usuario (`removeProfile` deja perfiles sin usuario, y puede haber varios). El adaptador traduce el duplicado a 409. Lo crea quien administra la base y pasa al script de inicialización de la fase 6 (la integración del refactor, I-8).
 4. **Sin cambios:** `createEmptyFor` (registro y primer login OAuth, siempre para un usuario nuevo) y `removeProfile`.
 
 ## Alternativas consideradas

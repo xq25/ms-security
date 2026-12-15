@@ -57,7 +57,7 @@ Seis ramas, en este orden:
 - **Mensajes de S-4**, todos con `401`: código incorrecto "Código 2FA inválido" (como hoy); código vencido "El código 2FA expiró. Inicia sesión de nuevo."; quinto intento fallido "Demasiados intentos. Inicia sesión de nuevo.". En los dos últimos casos la sesión pendiente se borra. El front debe mostrar `message` y volver al login.
 - **Hallazgo S-16** (`logout` cierra una sesión ajena con solo su id) queda para la fase 7 ([ADR-015](ADR-015-endurecimiento.md)).
 
-**S-2 (`fix/s2-clave-jwt`):** `JjwtTokenAdapter` firma con `Keys.hmacShaKeyFor(jwt.secret)`. Si `jwt.secret` falta o tiene menos de 64 bytes en UTF-8, el constructor lanza `IllegalStateException` y Spring no arranca; el mensaje nombra la variable `JWT_SECRET`. En Docker se configura con esa variable (I-4 de [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md)).
+**S-2 (`fix/s2-clave-jwt`):** `JjwtTokenAdapter` firma con `Keys.hmacShaKeyFor(jwt.secret)`. Si `jwt.secret` falta o tiene menos de 64 bytes en UTF-8, el constructor lanza `IllegalStateException` y Spring no arranca; el mensaje nombra la variable `JWT_SECRET`. En Docker se configura con esa variable (I-4 de la integración del refactor).
 
 **S-7 (`fix/s7-oauth-sin-contrasena`):**
 - `LoginOAuth` crea los usuarios nuevos con `UserService.createWithoutPassword`, que guarda `password: null`.
