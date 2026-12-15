@@ -1,11 +1,11 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.access.application.OwnershipPolicy;
-import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
+import backend.ms_security.auth.application.PasswordResetSessions;
 import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
@@ -32,6 +32,7 @@ public class UserService {
     private final ProfileRepository theProfileRepository;
     private final SessionRepository theSessionRepository;
     private final PasswordResetRepository thePasswordResetRepository;
+    private final PasswordResetSessions thePasswordResetSessions;
     private final UserRoleRepository theUserRoleRepository;
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
@@ -42,6 +43,7 @@ public class UserService {
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
             PasswordResetRepository thePasswordResetRepository,
+            PasswordResetSessions thePasswordResetSessions,
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
             ClinicalRelationChecker clinicalRelationChecker,
@@ -51,6 +53,7 @@ public class UserService {
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
         this.thePasswordResetRepository = thePasswordResetRepository;
+        this.thePasswordResetSessions = thePasswordResetSessions;
         this.theUserRoleRepository = theUserRoleRepository;
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
@@ -117,7 +120,7 @@ public class UserService {
 
     /**
      * Cambia la contraseña: dueño o administrador (ADR-008); un usuario ajeno responde 404. Se hashea una sola vez.
-     * Si llega desde una sesión de recuperar contraseña, la cierra (ADR-014, S-5).
+     * Cierra las sesiones de recuperar contraseña del usuario y anula su enlace pendiente (ADR-014 S-5, ADR-025).
      *
      * @throws InvalidRequestException (400) si la contraseña llega vacía
      */
@@ -128,21 +131,10 @@ public class UserService {
         }
         actualUser.setPassword(this.passwordHasher.hash(newPassword));
         this.theUserRepository.save(actualUser);
-        this.closePasswordResetSession();
-        // ADR-025: un enlace de recuperación pedido antes del cambio ya no sirve
+        // ADR-025: el enlace pendiente y todas las sesiones de cambio de contraseña del usuario dejan de servir,
+        // también la que hizo este cambio (S-5)
         this.thePasswordResetRepository.discard(id);
-    }
-
-    /** Si el cambio llegó por el enlace de recuperar contraseña, esa sesión se cierra: el enlace sirve una vez (S-5). */
-    private void closePasswordResetSession() {
-        this.ownership.actor()
-                .filter(Actor::isPasswordReset)
-                .map(Actor::sessionId)
-                .flatMap(this.theSessionRepository::findById)
-                .ifPresent(session -> {
-                    session.setActive(false);
-                    this.theSessionRepository.save(session);
-                });
+        this.thePasswordResetSessions.closeAllOf(id);
     }
 
     /**

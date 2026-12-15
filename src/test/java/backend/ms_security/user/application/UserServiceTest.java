@@ -7,6 +7,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
+import backend.ms_security.auth.application.PasswordResetSessions;
 import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
@@ -48,6 +49,7 @@ class UserServiceTest {
     @Mock private ProfileRepository profileRepository;
     @Mock private SessionRepository sessionRepository;
     @Mock private PasswordResetRepository passwordResetRepository;
+    @Mock private PasswordResetSessions passwordResetSessions;
     @Mock private UserRoleRepository userRoleRepository;
     @Spy  private Pbkdf2PasswordHasher passwordHasher = new Pbkdf2PasswordHasher(1_000);
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
@@ -589,39 +591,26 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("S-5: desde una sesión de recuperar contraseña, la cambia y cierra esa sesión")
-        void cierraSesionDeReset() {
+        @DisplayName("S-5 y ADR-025: al cambiarla cierra todas las sesiones de recuperar contraseña del usuario, también la que hizo el cambio")
+        void cierraLasSesionesDeReset() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            Session reset = new Session("s-9", "token-de-reset", null, null, stored);
-            reset.setScope(Session.PASSWORD_RESET_SCOPE);
-            when(sessionRepository.findById("s-9")).thenReturn(Optional.of(reset));
             actor.asPasswordReset(USER_ID, "s-9");
 
             userService.changePassword(USER_ID, "Nueva123");
 
             assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
-            assertFalse(reset.isActive());
-            verify(sessionRepository).save(reset);
+            verify(passwordResetSessions).closeAllOf(USER_ID);
         }
 
         @Test
-        @DisplayName("ADR-025: cambiar la contraseña anula el enlace de recuperación pendiente")
-        void anulaElEnlacePendiente() {
-            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-
-            userService.changePassword(USER_ID, "Nueva123");
-
-            verify(passwordResetRepository).discard(USER_ID);
-        }
-
-        @Test
-        @DisplayName("desde una sesión completa no cierra ninguna sesión")
-        void noCierraSesionCompleta() {
+        @DisplayName("ADR-025: desde una sesión completa también cierra las de recuperar contraseña, pero no toca la sesión de login")
+        void desdeSesionCompleta() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
             actor.as(USER_ID, "Patient");
 
             userService.changePassword(USER_ID, "Nueva123");
 
+            verify(passwordResetSessions).closeAllOf(USER_ID);
             verifyNoInteractions(sessionRepository);
         }
     }

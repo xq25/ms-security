@@ -10,14 +10,16 @@
 - Cada vez que se pide recuperar la contraseña se envía un enlace con un token nuevo (5 minutos, `rest.expiration`).
 - Cada enlace sirve una sola vez (S-5), pero ninguno anula a los anteriores: si se pide tres veces, los tres correos sirven a la vez.
 - Un enlace pedido antes de cambiar la contraseña también seguía sirviendo después del cambio.
+- Abrir un enlace crea una sesión de cambio de contraseña de 5 minutos. Esas sesiones seguían abiertas aunque se pidiera o se abriera otro enlace, y cambiar la contraseña solo cerraba la que hizo el cambio: otra podía volver a cambiarla.
 
 ## Decisión
 1. Colección `password_reset`, un documento por usuario: `{_id: userId, resetId, expiration}` (`PasswordReset`, puerto `PasswordResetRepository`, adaptador Mongo).
 2. **Pedir un enlace** guarda el `resetId` del token nuevo y reemplaza al anterior: solo sirve el último que se envió.
 3. **Abrir un enlace** (`get-temporal-session`) exige que su `resetId` sea el guardado y que no haya vencido, y lo borra en la misma operación (`findAndRemove`). Así sirve una sola vez, aunque se abra dos veces a la vez. La comprobación anterior ("este `resetId` ya abrió una sesión") se mantiene como segunda barrera.
 4. **Cambiar la contraseña**, por cualquier ruta, y **borrar el usuario** borran su documento: un enlace pendiente deja de servir.
-5. El índice TTL `reset_vencido` (`docker/init/mongo-init.js`) hace que Mongo borre los documentos vencidos. Al ser el `_id` el usuario, no hace falta otro índice único.
-6. `reset-password` sigue respondiendo lo mismo exista o no el correo (ADR-007).
+5. **Una sola sesión de cambio de contraseña abierta** (`PasswordResetSessions`): abrir un enlace, pedir uno nuevo o cambiar la contraseña por cualquier ruta cierran las sesiones de recuperar contraseña activas del usuario. Las sesiones de login no se tocan; cerrarlas al cambiar la contraseña queda como mejora futura.
+6. El índice TTL `reset_vencido` (`docker/init/mongo-init.js`) hace que Mongo borre los documentos vencidos. Al ser el `_id` el usuario, no hace falta otro índice único.
+7. `reset-password` sigue respondiendo lo mismo exista o no el correo (ADR-007).
 
 ## Alternativas consideradas
 - **Guardar el `resetId` dentro del usuario.** Es más corto, pero mezcla estado de autenticación con el usuario, y el campo podría salir en las respuestas de usuarios ([ADR-009](ADR-009-la-contrasena-nunca-sale.md)).

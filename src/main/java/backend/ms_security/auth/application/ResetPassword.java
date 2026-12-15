@@ -36,6 +36,7 @@ public class ResetPassword {
     private final SessionStarter sessionStarter;
     private final NotificationSender notificationSender;
     private final PasswordResetRepository passwordResetRepository;
+    private final PasswordResetSessions passwordResetSessions;
     private final long resetTokenExpiration;
     // B-2: URL pública del front (app.front.url), sin la barra final
     private final String resetLink;
@@ -47,6 +48,7 @@ public class ResetPassword {
             SessionStarter sessionStarter,
             NotificationSender notificationSender,
             PasswordResetRepository passwordResetRepository,
+            PasswordResetSessions passwordResetSessions,
             @Value("${rest.expiration}") long resetTokenExpiration,
             @Value("${app.front.url:http://localhost:4200}") String frontUrl) {
         this.userRepository = userRepository;
@@ -56,6 +58,7 @@ public class ResetPassword {
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
         this.passwordResetRepository = passwordResetRepository;
+        this.passwordResetSessions = passwordResetSessions;
         this.resetTokenExpiration = resetTokenExpiration;
         this.resetLink = frontUrl.trim().replaceAll("/+$", "") + "/reset-password?token=";
     }
@@ -63,7 +66,8 @@ public class ResetPassword {
     /**
      * Envía el enlace solo si el correo existe. El controlador responde lo mismo en ambos casos, y también si el envío
      * falla: un error distinto revelaría qué correos están registrados (ADR-007). El fallo solo queda en el log.
-     * ADR-025: el enlace nuevo reemplaza al anterior; solo sirve el último que se envió.
+     * ADR-025: el enlace nuevo reemplaza al anterior; solo sirve el último que se envió. Las sesiones de cambio que ya
+     * se habían abierto con enlaces anteriores se cierran.
      */
     public void request(String email) {
         this.userRepository.findByEmail(email).ifPresent(user -> {
@@ -71,6 +75,7 @@ public class ResetPassword {
             String resetToken = this.tokenIssuer.issuePasswordResetLink(user, resetId, this.resetTokenExpiration);
             this.passwordResetRepository.replace(new PasswordReset(user.getId(), resetId,
                     new Date(System.currentTimeMillis() + this.resetTokenExpiration)));
+            this.passwordResetSessions.closeAllOf(user.getId());
 
             String body = "Hola " + user.getName() + ",\n\n"
                     + "Recibimos una solicitud para restablecer tu contraseña.\n"
@@ -116,6 +121,8 @@ public class ResetPassword {
         if (owner == null) {
             return Optional.empty();
         }
+        // ADR-025: la sesión nueva es la única de cambio de contraseña abierta del usuario
+        this.passwordResetSessions.closeAllOf(owner.getId());
         return Optional.of(this.sessionStarter.startPasswordReset(owner, resetId, this.resetTokenExpiration));
     }
 }
