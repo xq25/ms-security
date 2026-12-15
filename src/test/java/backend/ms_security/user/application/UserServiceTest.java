@@ -7,6 +7,8 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
+import backend.ms_security.auth.application.UserSessions;
+import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.domain.Profile;
@@ -46,6 +48,8 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private ProfileRepository profileRepository;
     @Mock private SessionRepository sessionRepository;
+    @Mock private PasswordResetRepository passwordResetRepository;
+    @Mock private UserSessions userSessions;
     @Mock private UserRoleRepository userRoleRepository;
     @Spy  private Pbkdf2PasswordHasher passwordHasher = new Pbkdf2PasswordHasher(1_000);
     @Mock private ClinicalRelationChecker clinicalRelationChecker;
@@ -339,6 +343,7 @@ class UserServiceTest {
             order.verify(profileRepository).delete(profile);
             order.verify(sessionRepository).deleteAll(sessions);
             order.verify(userRepository).delete(stored);
+            verify(passwordResetRepository).discard(USER_ID); // ADR-025
             order.verify(photoService).discardAllOf(USER_ID, "http://x/photos/vieja.png");
         }
 
@@ -586,30 +591,37 @@ class UserServiceTest {
         }
 
         @Test
-        @DisplayName("S-5: desde una sesión de recuperar contraseña, la cambia y cierra esa sesión")
-        void cierraSesionDeReset() {
+        @DisplayName("S-5 y ADR-025: desde una sesión de recuperar contraseña cierra todas las sesiones del usuario, también esa")
+        void desdeSesionDeReset() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            Session reset = new Session("s-9", "token-de-reset", null, null, stored);
-            reset.setScope(Session.PASSWORD_RESET_SCOPE);
-            when(sessionRepository.findById("s-9")).thenReturn(Optional.of(reset));
             actor.asPasswordReset(USER_ID, "s-9");
 
             userService.changePassword(USER_ID, "Nueva123");
 
             assertTrue(passwordHasher.matches("Nueva123", stored.getPassword()));
-            assertFalse(reset.isActive());
-            verify(sessionRepository).save(reset);
+            verify(userSessions).closeAllExcept(USER_ID, null);
         }
 
         @Test
-        @DisplayName("desde una sesión completa no cierra ninguna sesión")
-        void noCierraSesionCompleta() {
+        @DisplayName("ADR-025: desde su sesión de login cierra las demás sesiones del usuario y conserva esa")
+        void desdeSuSesionDeLogin() {
             when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
-            actor.as(USER_ID, "Patient");
+            actor.withSession(USER_ID, "s-login", "patient");
 
             userService.changePassword(USER_ID, "Nueva123");
 
-            verifyNoInteractions(sessionRepository);
+            verify(userSessions).closeAllExcept(USER_ID, "s-login");
+        }
+
+        @Test
+        @DisplayName("ADR-025: si la cambia un administrador se cierran todas las sesiones del usuario (no conserva la del admin)")
+        void cambiaUnAdministrador() {
+            when(userRepository.findById(USER_ID)).thenReturn(Optional.of(stored));
+            actor.withSession("admin-1", "s-admin", "admin");
+
+            userService.changePassword(USER_ID, "Nueva123");
+
+            verify(userSessions).closeAllExcept(USER_ID, null);
         }
     }
 }

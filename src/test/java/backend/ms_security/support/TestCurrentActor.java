@@ -33,6 +33,12 @@ public final class TestCurrentActor implements CurrentActor {
         return this;
     }
 
+    /** Sesión de login con su id (ADR-025: cambiar la contraseña conserva esta sesión). */
+    public TestCurrentActor withSession(String userId, String sessionId, String... roleNames) {
+        this.actor = new Actor(userId, List.of(roleNames), sessionId, null);
+        return this;
+    }
+
     /** Sesión de recuperar contraseña (S-5): sin roles, con su sesión y alcance. */
     public TestCurrentActor asPasswordReset(String userId, String sessionId) {
         this.actor = new Actor(userId, List.of(), sessionId, Session.PASSWORD_RESET_SCOPE);

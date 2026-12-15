@@ -128,6 +128,7 @@ const INDEXES = [
   ['user', { email: 1 }, { unique: true, name: 'email_unico' }], // I-7, ADR-018
   ['profile', { 'user.$id': 1 }, { unique: true, name: 'perfil_por_usuario', partialFilterExpression: { 'user.$id': { $exists: true } } }], // I-8, ADR-020
   ['session', { 'user.$id': 1 }, { name: 'sesiones_por_usuario' }], // borrar un usuario, ADR-022
+  ['password_reset', { expiration: 1 }, { expireAfterSeconds: 0, name: 'reset_vencido' }], // ADR-025: Mongo borra los enlaces vencidos
 ];
 for (const [collection, keys, options] of INDEXES) {
   // En una base nueva la colección puede no existir todavía: createIndex la crea.

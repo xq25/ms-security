@@ -1,11 +1,13 @@
 package backend.ms_security.user.application;
 
 import backend.ms_security.access.application.OwnershipPolicy;
-import backend.ms_security.access.application.port.out.Actor;
 import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
+import backend.ms_security.access.application.port.out.Actor;
+import backend.ms_security.auth.application.UserSessions;
+import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
@@ -30,6 +32,8 @@ public class UserService {
     private final UserRepository theUserRepository;
     private final ProfileRepository theProfileRepository;
     private final SessionRepository theSessionRepository;
+    private final PasswordResetRepository thePasswordResetRepository;
+    private final UserSessions theUserSessions;
     private final UserRoleRepository theUserRoleRepository;
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
@@ -39,6 +43,8 @@ public class UserService {
     public UserService(UserRepository theUserRepository,
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
+            PasswordResetRepository thePasswordResetRepository,
+            UserSessions theUserSessions,
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
             ClinicalRelationChecker clinicalRelationChecker,
@@ -47,6 +53,8 @@ public class UserService {
         this.theUserRepository = theUserRepository;
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
+        this.thePasswordResetRepository = thePasswordResetRepository;
+        this.theUserSessions = theUserSessions;
         this.theUserRoleRepository = theUserRoleRepository;
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
@@ -113,7 +121,8 @@ public class UserService {
 
     /**
      * Cambia la contraseña: dueño o administrador (ADR-008); un usuario ajeno responde 404. Se hashea una sola vez.
-     * Si llega desde una sesión de recuperar contraseña, la cierra (ADR-014, S-5).
+     * Cierra las demás sesiones del usuario (login y recuperar contraseña) y anula su enlace pendiente (ADR-014 S-5,
+     * ADR-025).
      *
      * @throws InvalidRequestException (400) si la contraseña llega vacía
      */
@@ -124,19 +133,15 @@ public class UserService {
         }
         actualUser.setPassword(this.passwordHasher.hash(newPassword));
         this.theUserRepository.save(actualUser);
-        this.closePasswordResetSession();
-    }
-
-    /** Si el cambio llegó por el enlace de recuperar contraseña, esa sesión se cierra: el enlace sirve una vez (S-5). */
-    private void closePasswordResetSession() {
-        this.ownership.actor()
-                .filter(Actor::isPasswordReset)
+        // ADR-025: el enlace pendiente y todas las sesiones del usuario dejan de servir, menos la sesión de login desde
+        // la que él mismo hizo el cambio. Una sesión de recuperar contraseña se cierra siempre (S-5); si el cambio lo
+        // hace un administrador, se cierran todas las del usuario.
+        this.thePasswordResetRepository.discard(id);
+        String keep = this.ownership.actor()
+                .filter(actor -> id.equals(actor.userId()) && !actor.isPasswordReset())
                 .map(Actor::sessionId)
-                .flatMap(this.theSessionRepository::findById)
-                .ifPresent(session -> {
-                    session.setActive(false);
-                    this.theSessionRepository.save(session);
-                });
+                .orElse(null);
+        this.theUserSessions.closeAllExcept(id, keep);
     }
 
     /**
@@ -158,7 +163,7 @@ public class UserService {
     }
 
     /**
-     * Borra el usuario con todo lo suyo: roles, perfil, sesiones (B-11) y fotos (ADR-022). Antes comprueba que no
+     * Borra el usuario con todo lo suyo: roles, perfil, sesiones (B-11), enlace de recuperación pendiente (ADR-025) y fotos (ADR-022). Antes comprueba que no
      * tenga relación clínica en ms-clasificator (409, o 503 si no responde: B-1).
      */
     public void delete(String id) {
@@ -174,6 +179,7 @@ public class UserService {
         // B-11: sus sesiones guardan su token y su código 2FA; sin usuario no sirven para nada (ADR-022).
         List<Session> sessions = this.theSessionRepository.findByUserId(id);
         if (sessions != null && !sessions.isEmpty()) this.theSessionRepository.deleteAll(sessions);
+        this.thePasswordResetRepository.discard(id); // ADR-025
         this.theUserRepository.delete(theUser);
         this.photoService.discardAllOf(id, userProfile == null ? null : userProfile.getPhoto());
     }

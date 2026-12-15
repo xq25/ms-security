@@ -3,6 +3,8 @@ package backend.ms_security.auth.application;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.auth.application.port.out.TokenIssuer;
 import backend.ms_security.auth.application.port.out.TokenVerifier;
+import backend.ms_security.auth.application.port.out.PasswordResetRepository;
+import backend.ms_security.auth.domain.PasswordReset;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.shared.domain.exception.ExternalServiceException;
 import backend.ms_security.user.application.port.out.UserRepository;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,6 +43,8 @@ class ResetPasswordTest {
     @Mock private SessionRepository sessionRepository;
     @Mock private SessionStarter sessionStarter;
     @Mock private NotificationSender notificationSender;
+    @Mock private PasswordResetRepository passwordResetRepository;
+    @Mock private UserSessions userSessions;
 
     private ResetPassword resetPassword;
     private User storedUser;
@@ -47,7 +52,7 @@ class ResetPasswordTest {
     @BeforeEach
     void setUp() {
         resetPassword = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionRepository, sessionStarter,
-                notificationSender, 300_000L, "http://localhost:4200");
+                notificationSender, passwordResetRepository, userSessions, 300_000L, "http://localhost:4200");
         storedUser = new User("u-1", "Ana", EMAIL, "hash");
     }
 
@@ -92,7 +97,7 @@ class ResetPasswordTest {
         @DisplayName("B-2: la URL pública del front se recorta y sin barra final (por ejemplo, la de Docker o producción)")
         void enlaceConOtraUrl() {
             ResetPassword enProduccion = new ResetPassword(userRepository, tokenIssuer, tokenVerifier, sessionRepository,
-                    sessionStarter, notificationSender, 300_000L, " https://app.ejemplo.org/ ");
+                    sessionStarter, notificationSender, passwordResetRepository, userSessions, 300_000L, " https://app.ejemplo.org/ ");
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
             when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
 
@@ -136,6 +141,35 @@ class ResetPasswordTest {
         assertNotEquals(ids.getAllValues().get(0), ids.getAllValues().get(1));
     }
 
+    @Test
+    @DisplayName("ADR-025: cada enlace nuevo reemplaza al vigente del usuario, con su id y su vencimiento")
+    void reemplazaElVigente() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+        when(tokenIssuer.issuePasswordResetLink(eq(storedUser), anyString(), eq(300_000L))).thenReturn("reset-token");
+        long antes = System.currentTimeMillis();
+
+        resetPassword.request(EMAIL);
+
+        ArgumentCaptor<String> id = ArgumentCaptor.forClass(String.class);
+        verify(tokenIssuer).issuePasswordResetLink(eq(storedUser), id.capture(), eq(300_000L));
+        ArgumentCaptor<PasswordReset> guardado = ArgumentCaptor.forClass(PasswordReset.class);
+        verify(passwordResetRepository).replace(guardado.capture());
+        verify(userSessions).closePasswordResetsOf("u-1"); // pedir otro enlace cierra las sesiones de cambio abiertas
+        assertEquals("u-1", guardado.getValue().getUserId());
+        assertEquals(id.getValue(), guardado.getValue().getResetId());
+        assertTrue(guardado.getValue().getExpiration().getTime() >= antes + 300_000L);
+    }
+
+    @Test
+    @DisplayName("ADR-025: si el correo no existe no guarda ningún enlace")
+    void sinUsuarioNoGuarda() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        resetPassword.request(EMAIL);
+
+        verifyNoInteractions(passwordResetRepository);
+    }
+
     @Nested
     @DisplayName("openTemporalSession (abrir sesión con el token del enlace)")
     class OpenTemporalSession {
@@ -150,11 +184,16 @@ class ResetPasswordTest {
         void sesionLimitada() {
             enlaceValido();
             when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(false);
+            when(passwordResetRepository.consume("u-1", "jti-1")).thenReturn(true);
             when(userRepository.findById("u-1")).thenReturn(Optional.of(storedUser));
             Session session = new Session("s-1", "token-de-reset", null, null, storedUser);
             when(sessionStarter.startPasswordReset(storedUser, "jti-1", 300_000L)).thenReturn(session);
 
             assertSame(session, resetPassword.openTemporalSession("reset-token").orElseThrow());
+            // ADR-025: antes de abrir la nueva, cierra las otras sesiones de cambio del usuario
+            InOrder orden = inOrder(userSessions, sessionStarter);
+            orden.verify(userSessions).closePasswordResetsOf("u-1");
+            orden.verify(sessionStarter).startPasswordReset(storedUser, "jti-1", 300_000L);
         }
 
         @Test
@@ -168,10 +207,22 @@ class ResetPasswordTest {
         }
 
         @Test
+        @DisplayName("ADR-025: un enlace que ya no es el vigente (se pidió otro, ya se abrió o la contraseña cambió) no abre nada")
+        void enlaceReemplazado() {
+            enlaceValido();
+            when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(false);
+            when(passwordResetRepository.consume("u-1", "jti-1")).thenReturn(false);
+
+            assertTrue(resetPassword.openTemporalSession("reset-token").isEmpty());
+            verifyNoInteractions(sessionStarter, userSessions);
+        }
+
+        @Test
         @DisplayName("si el usuario del token ya no existe no responde sesión")
         void usuarioBorrado() {
             enlaceValido();
             when(sessionRepository.existsByResetTokenId("jti-1")).thenReturn(false);
+            when(passwordResetRepository.consume("u-1", "jti-1")).thenReturn(true);
             when(userRepository.findById("u-1")).thenReturn(Optional.empty());
 
             assertTrue(resetPassword.openTemporalSession("reset-token").isEmpty());
