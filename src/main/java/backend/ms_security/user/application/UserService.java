@@ -5,7 +5,8 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.application.port.out.PasswordHasher;
-import backend.ms_security.auth.application.PasswordResetSessions;
+import backend.ms_security.access.application.port.out.Actor;
+import backend.ms_security.auth.application.UserSessions;
 import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.shared.domain.exception.ConflictException;
@@ -32,7 +33,7 @@ public class UserService {
     private final ProfileRepository theProfileRepository;
     private final SessionRepository theSessionRepository;
     private final PasswordResetRepository thePasswordResetRepository;
-    private final PasswordResetSessions thePasswordResetSessions;
+    private final UserSessions theUserSessions;
     private final UserRoleRepository theUserRoleRepository;
     private final PasswordHasher passwordHasher;
     private final ClinicalRelationChecker clinicalRelationChecker;
@@ -43,7 +44,7 @@ public class UserService {
             ProfileRepository theProfileRepository,
             SessionRepository theSessionRepository,
             PasswordResetRepository thePasswordResetRepository,
-            PasswordResetSessions thePasswordResetSessions,
+            UserSessions theUserSessions,
             UserRoleRepository theUserRoleRepository,
             PasswordHasher passwordHasher,
             ClinicalRelationChecker clinicalRelationChecker,
@@ -53,7 +54,7 @@ public class UserService {
         this.theProfileRepository = theProfileRepository;
         this.theSessionRepository = theSessionRepository;
         this.thePasswordResetRepository = thePasswordResetRepository;
-        this.thePasswordResetSessions = thePasswordResetSessions;
+        this.theUserSessions = theUserSessions;
         this.theUserRoleRepository = theUserRoleRepository;
         this.passwordHasher = passwordHasher;
         this.clinicalRelationChecker = clinicalRelationChecker;
@@ -120,7 +121,8 @@ public class UserService {
 
     /**
      * Cambia la contraseña: dueño o administrador (ADR-008); un usuario ajeno responde 404. Se hashea una sola vez.
-     * Cierra las sesiones de recuperar contraseña del usuario y anula su enlace pendiente (ADR-014 S-5, ADR-025).
+     * Cierra las demás sesiones del usuario (login y recuperar contraseña) y anula su enlace pendiente (ADR-014 S-5,
+     * ADR-025).
      *
      * @throws InvalidRequestException (400) si la contraseña llega vacía
      */
@@ -131,10 +133,15 @@ public class UserService {
         }
         actualUser.setPassword(this.passwordHasher.hash(newPassword));
         this.theUserRepository.save(actualUser);
-        // ADR-025: el enlace pendiente y todas las sesiones de cambio de contraseña del usuario dejan de servir,
-        // también la que hizo este cambio (S-5)
+        // ADR-025: el enlace pendiente y todas las sesiones del usuario dejan de servir, menos la sesión de login desde
+        // la que él mismo hizo el cambio. Una sesión de recuperar contraseña se cierra siempre (S-5); si el cambio lo
+        // hace un administrador, se cierran todas las del usuario.
         this.thePasswordResetRepository.discard(id);
-        this.thePasswordResetSessions.closeAllOf(id);
+        String keep = this.ownership.actor()
+                .filter(actor -> id.equals(actor.userId()) && !actor.isPasswordReset())
+                .map(Actor::sessionId)
+                .orElse(null);
+        this.theUserSessions.closeAllExcept(id, keep);
     }
 
     /**

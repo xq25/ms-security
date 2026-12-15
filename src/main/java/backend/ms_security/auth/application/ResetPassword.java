@@ -36,7 +36,7 @@ public class ResetPassword {
     private final SessionStarter sessionStarter;
     private final NotificationSender notificationSender;
     private final PasswordResetRepository passwordResetRepository;
-    private final PasswordResetSessions passwordResetSessions;
+    private final UserSessions userSessions;
     private final long resetTokenExpiration;
     // B-2: URL pública del front (app.front.url), sin la barra final
     private final String resetLink;
@@ -48,7 +48,7 @@ public class ResetPassword {
             SessionStarter sessionStarter,
             NotificationSender notificationSender,
             PasswordResetRepository passwordResetRepository,
-            PasswordResetSessions passwordResetSessions,
+            UserSessions userSessions,
             @Value("${rest.expiration}") long resetTokenExpiration,
             @Value("${app.front.url:http://localhost:4200}") String frontUrl) {
         this.userRepository = userRepository;
@@ -58,7 +58,7 @@ public class ResetPassword {
         this.sessionStarter = sessionStarter;
         this.notificationSender = notificationSender;
         this.passwordResetRepository = passwordResetRepository;
-        this.passwordResetSessions = passwordResetSessions;
+        this.userSessions = userSessions;
         this.resetTokenExpiration = resetTokenExpiration;
         this.resetLink = frontUrl.trim().replaceAll("/+$", "") + "/reset-password?token=";
     }
@@ -75,7 +75,7 @@ public class ResetPassword {
             String resetToken = this.tokenIssuer.issuePasswordResetLink(user, resetId, this.resetTokenExpiration);
             this.passwordResetRepository.replace(new PasswordReset(user.getId(), resetId,
                     new Date(System.currentTimeMillis() + this.resetTokenExpiration)));
-            this.passwordResetSessions.closeAllOf(user.getId());
+            this.userSessions.closePasswordResetsOf(user.getId());
 
             String body = "Hola " + user.getName() + ",\n\n"
                     + "Recibimos una solicitud para restablecer tu contraseña.\n"
@@ -122,7 +122,7 @@ public class ResetPassword {
             return Optional.empty();
         }
         // ADR-025: la sesión nueva es la única de cambio de contraseña abierta del usuario
-        this.passwordResetSessions.closeAllOf(owner.getId());
+        this.userSessions.closePasswordResetsOf(owner.getId());
         return Optional.of(this.sessionStarter.startPasswordReset(owner, resetId, this.resetTokenExpiration));
     }
 }

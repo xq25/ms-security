@@ -4,7 +4,7 @@ import backend.ms_security.support.TestCurrentActor;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.domain.Session;
 import backend.ms_security.auth.infrastructure.crypto.Pbkdf2PasswordHasher;
-import backend.ms_security.auth.application.PasswordResetSessions;
+import backend.ms_security.auth.application.UserSessions;
 import backend.ms_security.auth.application.port.out.PasswordResetRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.user.application.PhotoService;
@@ -56,7 +56,7 @@ class UserControllerTest {
         sessionRepository = mock(SessionRepository.class);
         clinicalRelationChecker = mock(ClinicalRelationChecker.class);
         when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        UserService service = new UserService(userRepository, profileRepository, sessionRepository, mock(PasswordResetRepository.class), mock(PasswordResetSessions.class),
+        UserService service = new UserService(userRepository, profileRepository, sessionRepository, mock(PasswordResetRepository.class), mock(UserSessions.class),
                 mock(UserRoleRepository.class), HASHER, clinicalRelationChecker,
                 TestCurrentActor.admin().policy(), mock(PhotoService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(service))
