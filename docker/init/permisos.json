@@ -1,0 +1,1793 @@
+{
+  "_leeme": "Fuente única de roles y permisos (ADR-010 §6, ADR-013). La aplica docker/init/mongo-init.js. Un hueco se escribe siempre {id} y solo lo llena un id completo (ObjectId o número). Un cambio de permisos es un cambio en este archivo con su PR.",
+  "roles": [
+    {
+      "name": "patient",
+      "renombraDe": "Patient",
+      "description": "Paciente: ve sus visitas, diagnósticos e imágenes; gestiona su usuario, perfil y foto"
+    },
+    {
+      "name": "doctor",
+      "renombraDe": "Doctor",
+      "description": "Doctor: atiende pacientes, registra datos clínicos y diagnósticos, sube imágenes, clasifica su cola y lee los catálogos"
+    },
+    {
+      "name": "admin",
+      "description": "Administrador de todo el sistema: ms-clasificator y ms-security"
+    },
+    {
+      "name": "security-admin",
+      "renombraDe": "Security Admin",
+      "description": "Administración de ms-security: usuarios, roles, permisos, asignaciones y sesiones"
+    },
+    {
+      "name": "catalog-admin",
+      "description": "Administración de los catálogos de ms-clasificator: diagnósticos CIE-10, datos primitivos, tipos de imagen, áreas, datasets y sus categorías"
+    }
+  ],
+  "permisos": [
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/clinical-records",
+      "model": "ClinicalRecord",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/clinical-records",
+      "model": "ClinicalRecord",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/clinical-records/count",
+      "model": "ClinicalRecord",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/clinical-records/patient/{id}",
+      "model": "ClinicalRecord",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/clinical-records/{id}",
+      "model": "ClinicalRecord",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/clinical-records/{id}",
+      "model": "ClinicalRecord",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/clinical-records/{id}",
+      "model": "ClinicalRecord",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/clinical-records/{id}/patient/{id}",
+      "model": "ClinicalRecord",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/dataset-categories",
+      "model": "DataSetCategory",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/dataset-categories",
+      "model": "DataSetCategory",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/dataset-categories/count",
+      "model": "DataSetCategory",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/dataset-categories/dataset/{id}",
+      "model": "DataSetCategory",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/dataset-categories/{id}",
+      "model": "DataSetCategory",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/dataset-categories/{id}",
+      "model": "DataSetCategory",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/dataset-categories/{id}",
+      "model": "DataSetCategory",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/datasets",
+      "model": "DataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/datasets",
+      "model": "DataSet",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/datasets/count",
+      "model": "DataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/datasets/diagnostic/{id}",
+      "model": "DataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/datasets/image-type/{id}",
+      "model": "DataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/datasets/{id}",
+      "model": "DataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/datasets/{id}",
+      "model": "DataSet",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/datasets/{id}",
+      "model": "DataSet",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnosis",
+      "model": "Diagnosis",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/diagnosis",
+      "model": "Diagnosis",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnosis/clinical-record/{id}",
+      "model": "Diagnosis",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnosis/count",
+      "model": "Diagnosis",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnosis/{id}",
+      "model": "Diagnosis",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/diagnosis/{id}",
+      "model": "Diagnosis",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnostic-category-datasets",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/diagnostic-category-datasets",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnostic-category-datasets/count",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnostic-category-datasets/dataset-category/{id}",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/diagnostic-category-datasets/{id}",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/diagnostic-category-datasets/{id}",
+      "model": "DiagnosticCategoryDataSet",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctor-areas",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/doctor-areas",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctor-areas/area/{id}",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctor-areas/count",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctor-areas/doctor/{id}",
+      "model": "DoctorArea",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/doctor-areas/doctor/{id}/area/{id}",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctor-areas/{id}",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/doctor-areas/{id}",
+      "model": "DoctorArea",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/doctors",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors/code/{id}",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors/count",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors/search/by-code",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors/user-id/{id}",
+      "model": "Doctor",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/doctors/{id}",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/doctors/{id}",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/doctors/{id}",
+      "model": "Doctor",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/evaluation-areas",
+      "model": "EvaluationArea",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/evaluation-areas",
+      "model": "EvaluationArea",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/evaluation-areas/count",
+      "model": "EvaluationArea",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/evaluation-areas/search/by-code",
+      "model": "EvaluationArea",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/evaluation-areas/search/by-name",
+      "model": "EvaluationArea",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/evaluation-areas/{id}",
+      "model": "EvaluationArea",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/evaluation-areas/{id}",
+      "model": "EvaluationArea",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/evaluation-areas/{id}",
+      "model": "EvaluationArea",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-diagnostics",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/image-diagnostics",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-diagnostics/count",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-diagnostics/doctor/{id}",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-diagnostics/image/{id}",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-diagnostics/{id}",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/image-diagnostics/{id}",
+      "model": "ImageDiagnostic",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-doctor-diagnostics",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/image-doctor-diagnostics",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-doctor-diagnostics/count",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-doctor-diagnostics/image-diagnostic/{id}",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/image-doctor-diagnostics/{id}",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/image-doctor-diagnostics/{id}",
+      "model": "ImageDoctorDiagnostics",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/medical-diagnostics",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics/count",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics/parentId/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics/search/by-code",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics/search/by-name",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-diagnostics/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/medical-diagnostics/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/medical-diagnostics/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/medical-diagnostics/{id}/add-sub-diagnostic/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/medical-diagnostics/{id}/remove-sub-diagnostic/{id}",
+      "model": "MedicalDiagnostic",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-image-types",
+      "model": "MedicalImageType",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/medical-image-types",
+      "model": "MedicalImageType",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-image-types/area/{id}",
+      "model": "MedicalImageType",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-image-types/count",
+      "model": "MedicalImageType",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-image-types/search/by-name",
+      "model": "MedicalImageType",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-image-types/{id}",
+      "model": "MedicalImageType",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/medical-image-types/{id}",
+      "model": "MedicalImageType",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/medical-image-types/{id}",
+      "model": "MedicalImageType",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/medical-image-types/{id}/evaluation-area",
+      "model": "MedicalImageType",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/medical-image-types/{id}/evaluation-area/{id}",
+      "model": "MedicalImageType",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/clinical-record/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/count",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/image-type/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/undianosed/doctor/me/image-type/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/undianosed/doctor/me/image-type/{id}/count",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/undianosed/doctor/{id}/image-type/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/undianosed/doctor/{id}/image-type/{id}/count",
+      "model": "MedicalImage",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/medical-images/upload",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/medical-images/{id}",
+      "model": "MedicalImage",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/{id}/content",
+      "model": "MedicalImage",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/medical-images/{id}/url",
+      "model": "MedicalImage",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patient-datums",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/patient-datums",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patient-datums/clinical-record/{id}",
+      "model": "PatientDatum",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patient-datums/count",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patient-datums/primitive-datum/{id}",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patient-datums/{id}",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/patient-datums/{id}",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/patient-datums/{id}",
+      "model": "PatientDatum",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients",
+      "model": "Patient",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/patients",
+      "model": "Patient",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/count",
+      "model": "Patient",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/document/CC{id}",
+      "model": "Patient",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/document/TI{id}",
+      "model": "Patient",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/search/by-document",
+      "model": "Patient",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/user-id/{id}",
+      "model": "Patient",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/patients/{id}",
+      "model": "Patient",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/patients/{id}",
+      "model": "Patient",
+      "roles": [
+        "doctor",
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/patients/{id}",
+      "model": "Patient",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/primitive-datums",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "POST",
+      "url": "/api/primitive-datums",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/primitive-datums/count",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "GET",
+      "url": "/api/primitive-datums/{id}",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "doctor",
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "PUT",
+      "url": "/api/primitive-datums/{id}",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-clasificator",
+      "method": "DELETE",
+      "url": "/api/primitive-datums/{id}",
+      "model": "PrimitiveDatum",
+      "roles": [
+        "admin",
+        "catalog-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/permissions",
+      "model": "Permission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/permissions",
+      "model": "Permission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/permissions/{id}",
+      "model": "Permission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "PUT",
+      "url": "/api/permissions/{id}",
+      "model": "Permission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/permissions/{id}",
+      "model": "Permission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/photos/delete",
+      "model": "Photo",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/photos/upload",
+      "model": "Photo",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/profiles",
+      "model": "Profile",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/profiles",
+      "model": "Profile",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/profiles/user/{id}",
+      "model": "Profile",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/profiles/{id}",
+      "model": "Profile",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "PUT",
+      "url": "/api/profiles/{id}",
+      "model": "Profile",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/profiles/{id}",
+      "model": "Profile",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/role-permission/permission/{id}",
+      "model": "RolePermission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/role-permission/role/{id}",
+      "model": "RolePermission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/role-permission/role/{id}/permission/{id}",
+      "model": "RolePermission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/role-permission/{id}",
+      "model": "RolePermission",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/roles",
+      "model": "Role",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/roles",
+      "model": "Role",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/roles/{id}",
+      "model": "Role",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "PUT",
+      "url": "/api/roles/{id}",
+      "model": "Role",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/roles/{id}",
+      "model": "Role",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/sessions",
+      "model": "Session",
+      "roles": []
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/sessions/{id}",
+      "model": "Session",
+      "roles": []
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/sessions/{id}",
+      "model": "Session",
+      "roles": []
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/user-role/role/{id}",
+      "model": "UserRole",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/user-role/user/{id}",
+      "model": "UserRole",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/user-role/user/{id}/role/{id}",
+      "model": "UserRole",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/user-role/{id}",
+      "model": "UserRole",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/users",
+      "model": "User",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/users",
+      "model": "User",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "GET",
+      "url": "/api/users/{id}",
+      "model": "User",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "PUT",
+      "url": "/api/users/{id}",
+      "model": "User",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/users/{id}",
+      "model": "User",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "PUT",
+      "url": "/api/users/{id}/password",
+      "model": "User",
+      "roles": [
+        "patient",
+        "doctor",
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "POST",
+      "url": "/api/users/{id}/profile/{id}",
+      "model": "User",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    },
+    {
+      "service": "ms-security",
+      "method": "DELETE",
+      "url": "/api/users/{id}/profile/{id}",
+      "model": "User",
+      "roles": [
+        "admin",
+        "security-admin"
+      ]
+    }
+  ],
+  "sinPermiso": [
+    {
+      "method": "GET",
+      "url": "/api/users/email/{id}",
+      "motivo": "Un correo nunca llena un hueco {id} (ADR-013); el front no la usa y ms-clasificator usa la de getway"
+    },
+    {
+      "method": "POST",
+      "url": "/api/users/{id}/session/{id}",
+      "motivo": "Uso interno del login; ningún rol (matriz 5.3)"
+    },
+    {
+      "method": "DELETE",
+      "url": "/api/users/{id}/session/{id}",
+      "motivo": "Uso interno del login; ningún rol (matriz 5.3)"
+    }
+  ],
+  "retirados": [
+    {
+      "method": "GET",
+      "url": "/api/permissions/search/by-model",
+      "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "GET",
+      "url": "/api/permissions/search/by-url",
+      "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "GET",
+      "url": "/api/roles/search/by-name",
+      "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "GET",
+      "url": "/api/users/search/by-email",
+      "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "GET",
+      "url": "/api/users/search/by-name",
+      "motivo": "La ruta no existe en ningún controlador"
+    },
+    {
+      "method": "POST",
+      "url": "/api/sessions",
+      "motivo": "ADR-015, S-9: la ruta se quitó; una sesión solo nace del login, el registro o la recuperación de contraseña"
+    },
+    {
+      "method": "PUT",
+      "url": "/api/sessions/{id}",
+      "motivo": "ADR-015, S-9: la ruta se quitó; una sesión solo nace del login, el registro o la recuperación de contraseña"
+    }
+  ]
+}

@@ -25,6 +25,14 @@ El despliegue arrancará con una **base de datos nueva**; la base actual de Atla
    - La lógica vive en el adaptador de `PasswordHasher` ([ADR-007](ADR-007-puertos-hacia-servicios-externos.md)).
 4. **Retiro:** cuando el despliegue use la base nueva, el soporte de SHA-256 se elimina con un ADR que reemplace el punto 3. Un usuario viejo que quede entra con "olvidé mi contraseña".
 
+## Implementación (`fix/s6-pbkdf2`, 2026-12-11)
+- **`Pbkdf2PasswordHasher`** reemplaza a `Sha256PasswordHasher`, que se elimina. Las iteraciones salen de `password.pbkdf2.iterations` (por defecto 600 000; con menos de 1 el servicio no arranca).
+- **El puerto `PasswordHasher` gana `needsRehash(hash)`.** Devuelve true para un SHA-256 viejo o un PBKDF2 con menos iteraciones que las configuradas. Así el adaptador decide qué es viejo y `Login` solo guarda el hash nuevo.
+- **`matches`** devuelve false, sin excepción, si la contraseña o el hash son null o el formato es desconocido. Solo reconoce SHA-256 en minúsculas, como lo guarda la base actual.
+- **Si guardar el hash nuevo falla, el login sigue** y se reintenta en el siguiente.
+- **Tiempo igual con correo inexistente:** con PBKDF2, rechazar un correo inexistente sería mucho más rápido que una contraseña incorrecta, y el tiempo revelaría qué correos existen. `Login` compara contra un hash de relleno calculado al arrancar.
+- **Login OAuth:** el hash de `"OAUTH_USER"` de los usuarios nuevos también sale con PBKDF2. S-7 se corrige en `fix/s7-oauth-sin-contrasena`.
+
 ## Alternativas consideradas
 - **Hash envuelto (`PBKDF2(SHA-256(clave))` aplicado a toda la base de una vez).** Protege todos los hashes de inmediato, pero solo tiene sentido si la base actual se conserva; con una base nueva deja el paso SHA-256 en el código sin beneficio.
 - **BCrypt o Argon2 vía `spring-security-crypto`.** Son buenas opciones, pero requieren aprobar una dependencia; PBKDF2 cumple sin ella.

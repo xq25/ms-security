@@ -1,0 +1,33 @@
+# Copia este archivo como application.properties (no se versiona) y rellena los valores.
+# Detalle de cada variable: docs/VARIABLES-DE-ENTORNO.md del repositorio raíz.
+# En Docker, las variables del .env (JWT_SECRET, MS_SECRET_KEY, MONGO_URI, MONGO_DATABASE, FRONT_URL) pisan estos valores.
+spring.application.name=ms-security
+server.port=8080
+
+# Fotos de perfil: carpeta local y URL pública con la que se arman sus enlaces
+app.storage.location=uploads/photos
+app.base.url=http://localhost:8080
+
+# MongoDB (Atlas). La URI lleva usuario y contraseña: nunca se versiona.
+spring.mongodb.uri=mongodb+srv://<usuario>:<contraseña>@<cluster>/?retryWrites=true&w=majority
+spring.mongodb.database=ms-security-refactor
+
+# reCAPTCHA v3: clave SECRETA del sitio (la pública va en el environment del front). Una clave v2 no sirve.
+captcha.key=<clave-secreta-recaptcha>
+
+# JWT: 64 caracteres o más (openssl rand -base64 64). Sin ella el servicio no arranca.
+jwt.secret=<secreto-jwt>
+jwt.expiration=3600000
+# Vigencia del enlace de recuperar contraseña, en milisegundos (5 minutos)
+rest.expiration=300000
+
+# Servicios vecinos
+notifications.url=http://127.0.0.1:5000
+clasificator.url=http://localhost:8081/api/public/internal
+
+# Roles que asigna el registro
+default.role.patient=patient
+default.role.doctor=doctor
+
+# Clave entre servicios (cabecera secretKey); la misma que en ms-clasificator
+ms.secret.key=<clave-entre-servicios>

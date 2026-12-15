@@ -19,7 +19,10 @@ Los documentos se relacionan con `@DBRef` (`Profile.user`, `Session.user`, `User
 | Repositorio Spring Data | `<feature>/infrastructure/persistence/` | `XMongoRepository` | `UserMongoRepository` |
 | Adaptador | `<feature>/infrastructure/persistence/` | `XPersistenceAdapter` (`@Component`, visibilidad de paquete) | `UserPersistenceAdapter` |
 
+- Un puerto por agregado: `User`, `Profile`, `Session`, `Role`, `Permission`, `RolePermission` y `UserRole` (confirmado el 2026-12-09, fase 3).
 - El puerto expone **solo** los métodos que la aplicación usa, con nombres de dominio.
+- Una búsqueda de un solo elemento devuelve `Optional<T>`, nunca `null`.
+- El repositorio Spring Data queda con visibilidad de paquete: solo su adaptador lo usa.
 - El puerto nunca expone `Page`, `Pageable`, `Example` ni tipos de Mongo. Si se agrega paginación, se usan `PageQuery` / `PageResult<T>` propios en `shared`, como en ms-clasificator.
 
 ### 2. Dueño de cada puerto
@@ -35,6 +38,7 @@ Los documentos se relacionan con `@DBRef` (`Profile.user`, `Session.user`, `User
 Hoy no se usan transacciones de Mongo. El refactor no las agrega; si una operación necesita atomicidad entre colecciones, se decide con su ADR.
 
 ## Alternativas consideradas
+- **Un puerto por caso de uso** (`FindUserByEmail`, `SaveUser`…). Se descarta: multiplica las clases sin aislar más.
 - **Puertos genéricos (`CrudPort<T, ID>`).** Se descarta: expone operaciones que la aplicación no usa y ata los puertos a la forma de Spring Data.
 
 ## Consecuencias

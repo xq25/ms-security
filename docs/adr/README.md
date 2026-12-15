@@ -27,7 +27,17 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [013](ADR-013-coincidencia-de-permisos-por-patron.md) | Coincidencia de permisos por patrón de ruta (D-5) | Aceptado | Seguridad |
 | [014](ADR-014-autenticacion-y-sesiones.md) | Autenticación y sesiones (S-1…S-5, S-7) | Aceptado | Seguridad |
 | [015](ADR-015-endurecimiento.md) | Endurecimiento: límites, registro, sesiones y secreto entre servicios | Aceptado | Seguridad / Infraestructura |
-| [016](ADR-016-registros-publicos-de-ms-clasificator.md) | Registros públicos de ms-clasificator (D-9) | Propuesto | Seguridad / Arquitectura |
+| [016](ADR-016-registros-publicos-de-ms-clasificator.md) | Registros públicos de ms-clasificator (D-9) | Aceptado | Seguridad / Arquitectura |
+| [017](ADR-017-base-de-datos-del-refactor.md) | Base de datos del refactor (`ms-security-refactor`) | Aceptado | Persistencia / Pruebas |
+| [018](ADR-018-correo-unico-y-normalizado.md) | Correo único y normalizado (B-6) | Aceptado | Usuarios / Persistencia |
+| [019](ADR-019-validacion-de-datos-de-entrada.md) | Validación de los datos de entrada (B-7) | Aceptado | API / Usuarios |
+| [020](ADR-020-un-perfil-por-usuario.md) | Un perfil por usuario (B-8) | Aceptado | Usuarios / Persistencia |
+| [021](ADR-021-dueno-de-las-fotos.md) | Dueño de las fotos (P-7, B-5, B-9, B-10) | Aceptado | Usuarios / Seguridad |
+| [022](ADR-022-borrar-un-usuario-con-todo-lo-suyo.md) | Borrar un usuario con todo lo suyo (B-11) | Aceptado | Usuarios / Persistencia |
+| [023](ADR-023-referencias-en-bloque.md) | Leer las referencias en bloque (R-1) | Aceptado | Persistencia / Rendimiento |
+| [024](ADR-024-errores-inesperados.md) | Errores inesperados con ApiResponse (D-10) | Aceptado | API |
+| [025](ADR-025-un-solo-enlace-de-recuperacion.md) | Un solo enlace de recuperación vigente | Aceptado | Seguridad / Autenticación |
+| [026](ADR-026-administradores-fijos.md) | Administradores fijos en el script de inicialización | Aceptado | Seguridad / Persistencia |
 
 ## Plantilla
 
