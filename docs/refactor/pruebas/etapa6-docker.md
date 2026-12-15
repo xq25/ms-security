@@ -43,3 +43,14 @@ Con `rate=10r/m` y `burst=5 nodelay`, nginx deja pasar 1 + 5 peticiones seguidas
 
 - Z-22 (500 de D-10): Mongo está en Atlas y no se puede detener desde el compose. Queda para provocarlo de otra forma.
 - Pantallas del front (F-1 a F-13) y flujos que piden iniciar sesión con captcha y 2FA: se recorren en el navegador.
+
+## Z-22: error inesperado (D-10), 2026-12-14
+
+Mongo está en Atlas, así que el fallo se provocó desconectando el contenedor `ms-security` de la red de Docker (`docker network disconnect`) y llamando por dentro del contenedor (`nc localhost 8080`).
+
+| Petición | Resultado |
+|---|---|
+| `POST reset-password`, 20 s después de desconectar | A los 31 s (tiempo de selección del driver): 500 `{success:false, message:"Ocurrió un error inesperado. Intenta de nuevo más tarde."}`, sin detalles. En el log, `ERROR … GlobalExceptionHandler : Error inesperado` con la traza |
+| La misma petición justo después de reconectar | 200 |
+
+Hallazgo: en el primer intento, enviado justo al desconectar, la petición se quedó esperando una conexión ya abierta del pool y no respondió en 60 s. Al reconectar el servicio siguió normal. El driver no tiene tiempo máximo de lectura configurado; se anota como mejora futura.
