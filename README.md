@@ -33,7 +33,7 @@ ms-security necesita dos archivos en `src/main/resources/` que **no se versionan
 | Archivo | Qué es |
 |---|---|
 | `application.properties` | Copia de [`application.properties.example`](src/main/resources/application.properties.example) con los valores reales |
-| `serviceAccountKey.json` | Cuenta de servicio de Firebase (consola de Firebase → Configuración del proyecto → Cuentas de servicio → Generar clave privada). Se empaqueta en el JAR |
+| `serviceAccountKey.json` | Cuenta de servicio de Firebase (ver [Servicios externos](#servicios-externos)). Se empaqueta en el JAR |
 
 | Propiedad | Variable en Docker | Para qué |
 |---|---|---|
@@ -41,12 +41,33 @@ ms-security necesita dos archivos en `src/main/resources/` que **no se versionan
 | `spring.mongodb.database` | `MONGO_DATABASE` | Base de datos (`ms-security-refactor`) |
 | `jwt.secret` | `JWT_SECRET` | Firma de los JWT; 64 caracteres o más, obligatoria |
 | `ms.secret.key` | `MS_SECRET_KEY` | Cabecera `secretKey` entre ms-security y ms-clasificator; la misma en los dos |
-| `captcha.key` | — | Clave secreta de reCAPTCHA v2 |
+| `captcha.key` | — | Clave secreta de reCAPTCHA v3 (ver [Servicios externos](#servicios-externos)) |
 | `app.front.url` | `FRONT_URL` | URL del front, para el enlace del correo de recuperación |
 | `notifications.url`, `clasificator.url` | — (perfil `docker`) | URLs de los servicios vecinos |
 | `jwt.expiration`, `rest.expiration` | — | Vigencia del token (1 h) y del enlace de recuperación (5 min) |
 
 El perfil `docker` ([application-docker.properties](src/main/resources/application-docker.properties)) cambia las URLs a los nombres de servicio del compose.
+
+## Servicios externos
+
+Se configuran una vez por despliegue, en sus consolas. Las claves públicas van en el `environment` del front y las secretas aquí.
+
+**reCAPTCHA v3** ([consola de reCAPTCHA](https://www.google.com/recaptcha/admin)):
+1. Crear un sitio de tipo **reCAPTCHA v3** (basado en puntuación). Una clave v2 no sirve: el servidor exige un `score` de 0,5 o más.
+2. Agregar los dominios del front (`localhost` para pruebas y el dominio público).
+3. La *clave del sitio* va en el front (`captchatkey`); la *clave secreta*, en `captcha.key`.
+
+**Firebase** ([consola de Firebase](https://console.firebase.google.com)), un solo proyecto para el front y ms-security:
+1. *Authentication → Sign-in method*: habilitar **Google**, **GitHub** y **Microsoft**.
+   - GitHub: crear una OAuth App en GitHub (*Settings → Developer settings → OAuth Apps*) con la *callback URL* que muestra Firebase, y copiar su Client ID y secreto en Firebase.
+   - Microsoft: registrar una aplicación en Microsoft Entra ID (Azure) con esa misma *callback URL*, y copiar su Application ID y secreto en Firebase.
+2. *Authentication → Settings → Authorized domains*: agregar el dominio del front.
+3. *Configuración del proyecto → Tus apps*: registrar una app web; su configuración va en el `environment` del front (`firebase`).
+4. *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*: el archivo descargado es `src/main/resources/serviceAccountKey.json`.
+
+**MongoDB Atlas**: la URI sale de *Database → Connect → Drivers*. La IP desde la que corre ms-security tiene que estar permitida en *Network Access*. Después de crear la base, correr el script del [primer arranque](#primer-arranque-la-base-de-datos).
+
+**Correos**: los envía ms-notifications con una cuenta de Gmail; sus credenciales se explican en su README.
 
 ## Primer arranque: la base de datos
 
