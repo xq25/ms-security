@@ -16,7 +16,7 @@
    - `update`: si el correo es de **otro** usuario → **409**, y no se cambia nada. Su propio correo, con otras mayúsculas o espacios, se guarda normalizado.
 3. **El registro público sigue respondiendo 400** "El correo ya está registrado", como antes, para no cambiar lo que espera el front; ahora detecta también las variantes de mayúsculas.
 4. **Índice único** sobre `user.email` como última barrera ante dos peticiones a la vez. El adaptador traduce `DuplicateKeyException` a 409 con el mismo mensaje.
-   - No se activa `spring.data.mongodb.auto-index-creation`: el índice lo crea quien administra la base (mongosh), y pasa al script de inicialización de la fase 6 ([INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-7).
+   - No se activa `spring.data.mongodb.auto-index-creation`: el índice lo crea quien administra la base (mongosh), y pasa al script de inicialización de la fase 6 (la integración del refactor, I-7).
    - `findByEmail(null)` no consulta: `{'email': null}` encontraría usuarios sin el campo.
 5. Los correos salen hacia el correo **guardado**, no hacia el escrito: el reset enviaba a lo que llegaba en la petición (el login ya usaba el guardado).
 

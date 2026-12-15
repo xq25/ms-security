@@ -67,7 +67,7 @@ Implementado en `docker/init/` (ver su README): `permisos.json` (los datos), `mo
 - **Ubicación:** `docker/init/mongo-init.js`, ejecutado por la imagen de Mongo (`docker-entrypoint-initdb.d`) o a mano con `mongosh <uri> docker/init/mongo-init.js`.
 - **Idempotente:** `updateOne(..., {upsert: true})` por clave natural: rol por `name`, permiso por `{url, method}`, `rolePermission` por `{role, permission}`. No borra lo que no está en el script; reporta la diferencia.
 - **Fuente única de la matriz:** lista de permisos y, por rol, los permisos que recibe. Un cambio de permisos es un cambio en el script con su PR.
-- **Sin usuarios ni contraseñas.** El primer `admin` se crea con un procedimiento documentado aparte (variable de entorno de un solo uso o comando manual).
+- **Sin usuarios ni contraseñas.** El primer `admin` se crea con un procedimiento documentado aparte (variable de entorno de un solo uso o comando manual). *Modificado por [ADR-026](ADR-026-administradores-fijos.md): el script crea dos administradores fijos, con la contraseña como hash.*
 - **Antes de escribirlo** se exportan los permisos actuales de Atlas y se comparan con la matriz; las diferencias se deciden una por una con el responsable.
 - **Prueba:** cada permiso del script corresponde a una ruta que existe en algún controlador; `patient` no tiene rutas de escritura de ms-clasificator; `admin` existe con ese nombre exacto.
 

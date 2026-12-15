@@ -23,7 +23,7 @@
 - **`SessionResponse`** conserva `token` y `code2FA`: quitarlos de `GET /api/sessions` es S-9, de la fase 7 ([ADR-015](ADR-015-endurecimiento.md)).
 - **`InternalController`** (contrato con ms-clasificator) sigue devolviendo las entidades; el `WRITE_ONLY` quita la contraseña sin cambiar nada más.
 - **`PUT /api/users/{id}/password`:** responde 200 "Contraseña actualizada correctamente" sin `data`; 400 "La contraseña es obligatoria" si llega vacía; 404 si el usuario no existe o es ajeno.
-- **Despliegue (punto 5):** desde esta rama, el reset de contraseña del front no cambia la contraseña hasta que use la ruta nueva (F-3 de [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md)). F-3 es **bloqueante para pasar a `main`**. La ruta nueva también debe darse de alta como permiso (I-3).
+- **Despliegue (punto 5):** desde esta rama, el reset de contraseña del front no cambia la contraseña hasta que use la ruta nueva (F-3 de la integración del refactor). F-3 es **bloqueante para pasar a `main`**. La ruta nueva también debe darse de alta como permiso (I-3).
 
 ## Alternativas consideradas
 - **Solo `@JsonIgnore` en la entidad.** Se descarta como solución final: sigue acoplando la API a Mongo. Se usa solo como red de seguridad.

@@ -37,6 +37,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [023](ADR-023-referencias-en-bloque.md) | Leer las referencias en bloque (R-1) | Aceptado | Persistencia / Rendimiento |
 | [024](ADR-024-errores-inesperados.md) | Errores inesperados con ApiResponse (D-10) | Aceptado | API |
 | [025](ADR-025-un-solo-enlace-de-recuperacion.md) | Un solo enlace de recuperación vigente | Aceptado | Seguridad / Autenticación |
+| [026](ADR-026-administradores-fijos.md) | Administradores fijos en el script de inicialización | Aceptado | Seguridad / Persistencia |
 
 ## Plantilla
 

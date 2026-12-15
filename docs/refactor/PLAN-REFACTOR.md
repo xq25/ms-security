@@ -20,9 +20,9 @@ Resumen de los hallazgos que más riesgo tienen hoy, ordenados por gravedad. El 
 | 1 | El registro público asigna el `defaultRoleId` que envía el cliente: cualquiera que conozca el id del rol `admin` puede registrarse como administrador | Escalada de privilegios | S-1 | Adelantada | Corregido (`fix/registro-rol-por-defecto`) |
 | 2 | `POST getway/security/api/{userId}/assign-role/{doctor\|patient}` no valida `secretKey`, y nginx lo publica bajo `/api/security/`: cualquiera se asigna `doctor` o `patient` | Escalada a `doctor` | S-14 | Adelantada | Corregido (`fix/assign-role-secret-key`) |
 | 3 | ms-clasificator: `POST /api/public/internal/register/doctor` y `/register/patient` son públicos y sin `secretKey`; cualquiera liga cualquier `userId` a un doctor o paciente y ms-security le asigna el rol | Escalada de privilegios entre servicios | 4.3, D-9 | Coordinada con ms-clasificator | Pendiente |
-| 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Corregido en ms-security: pertenencia (P-1, P-3, P-6, `fix/fase-4-pertenencia`) y contraseña (P-2, P-4, `fix/fase-4-contrasena`). Falta el front (F-3 de INTEGRACION-PENDIENTE, P-5) y P-7 (fase 7) |
+| 4 | `GET/PUT /api/users/{id}` y `/api/profiles/**` no comprueban el dueño; el hash de la contraseña sale en las respuestas; guardar el perfil cambia la contraseña | Acceso y modificación de datos ajenos; fuga de hashes | P-1…P-6 | 4 | Corregido en ms-security: pertenencia (P-1, P-3, P-6, `fix/fase-4-pertenencia`) y contraseña (P-2, P-4, `fix/fase-4-contrasena`). Falta el front (F-3 de integración del refactor, P-5) y P-7 (fase 7) |
 | 5 | Tokens, cabecera `Authorization` y hash de la contraseña impresos en los logs | Fuga de credenciales | S-8 | 2 | Corregido (`fix/logger-sin-secretos`); la auditoría queda como mejora futura (sección 10) |
-| 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | S-4 corregido (`fix/s4-segundo-factor`); el límite por IP (S-12) está listo para nginx (INTEGRACION-PENDIENTE, I-12, `fix/f7-secreto-y-limites`) |
+| 6 | Código 2FA con solo 10 000 valores, endpoint público sin límite de intentos | Fuerza bruta del segundo factor | S-4, S-12 | 5 y 7 | S-4 corregido (`fix/s4-segundo-factor`); el límite por IP (S-12) está listo para nginx (integración del refactor, I-12, `fix/f7-secreto-y-limites`) |
 | 7 | `logout` no invalida el JWT; el token no se contrasta con la sesión | Sesiones robadas siguen vivas | S-3 | 5 | Corregido (`fix/s3-token-con-sesion`) |
 | 8 | Clave JWT aleatoria en cada arranque | Todas las sesiones caen al reiniciar; no escala a varias instancias | S-2 | 5 | Corregido (`fix/s2-clave-jwt`) |
 | 9 | Contraseñas con SHA-256 sin sal | Hashes reversibles por diccionario si se filtran | S-6, D-4 | 5 | Corregido (`fix/s6-pbkdf2`) |
@@ -442,9 +442,9 @@ Si el equipo decide cambiar algo de las condiciones 1–3 (por ejemplo, renombra
 
 Cada fase es una o varias ramas con PR (base: la rama de integración, D-8). Ninguna mezcla refactor con cambio de comportamiento salvo las marcadas como corrección.
 
-Lo que un PR no puede probar de forma automática (servicios externos, front, Atlas, Docker) se anota en [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md) dentro del mismo PR, y su descripción lo repite en "Verificación manual sugerida". Esas pruebas se recorren al final del refactor.
+Lo que un PR no puede probar de forma automática (servicios externos, front, Atlas, Docker) se anotó en una lista de pruebas manuales dentro del mismo PR, y su descripción lo repitió en "Verificación manual sugerida". Esas pruebas se recorrieron al final del refactor; la evidencia está en [pruebas/](pruebas/). La lista se retiró en la entrega final.
 
-Lo que obliga a cambiar el front, ms-clasificator o la infraestructura (nginx, docker-compose) se anota en [INTEGRACION-PENDIENTE.md](INTEGRACION-PENDIENTE.md), también dentro del mismo PR. Esos cambios se aplican al final, en un trabajo aparte que recorre los repositorios.
+Lo que obliga a cambiar el front, ms-clasificator o la infraestructura (nginx, docker-compose) se anotó en una lista de integración, también dentro del mismo PR. Esos cambios se aplicaron al final en cada repositorio, y la lista se retiró en la entrega final.
 
 | Fase | Contenido | Tipo |
 |---|---|---|
@@ -465,8 +465,8 @@ Orden sugerido para reducir riesgo pronto: la fase 4 y S-1 pueden adelantarse ju
 - Ninguna respuesta JSON contiene `password`, tokens de otras sesiones ni códigos 2FA (prueba automática).
 - Pruebas que muestran que un usuario no puede leer ni modificar el usuario, el perfil ni la foto de otro, y que un administrador sí.
 - Base nueva levantada solo con el script de inicialización y funcionando con el front y ms-clasificator.
-- Todas las filas de [INTEGRACION-PENDIENTE.md](INTEGRACION-PENDIENTE.md) hechas o descartadas con su motivo.
-- Todas las filas de [PRUEBAS-PENDIENTES.md](PRUEBAS-PENDIENTES.md) en `OK`, o con su bug anotado y decidido.
+- Todos los cambios de integración en el front, ms-clasificator y la infraestructura hechos o descartados con su motivo.
+- Todas las pruebas manuales en `OK`, o con su bug anotado y decidido ([evidencia](pruebas/)).
 - Cada decisión de este documento tiene su ADR `Aceptado`.
 
 ## 10. Mejoras futuras

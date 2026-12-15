@@ -23,7 +23,7 @@
 ### S-16. Logout con el token de la propia sesión
 - `PUT /api/public/security/logout` exige `Authorization: Bearer <token>` y cierra la sesión de ese token. El id del cuerpo se acepta por compatibilidad y se ignora.
 - Sin token, o con uno inválido, vencido o de una sesión ya cerrada: `401`, y no se cierra nada.
-- El front debe enviar el token antes de borrarlo (INTEGRACION-PENDIENTE, F-12).
+- El front debe enviar el token antes de borrarlo (integración del refactor, F-12).
 
 ### S-10. `secretKey` entre servicios
 - Se compara en tiempo constante (`MessageDigest.isEqual`).
@@ -35,7 +35,7 @@
 - En nginx (`limit_req`), sin dependencias: `login`, `login/oauth/**`, `validateCode2FA`, `reset-password`, `get-temporal-session` y `register`, por IP.
 - **Nunca** sobre `authorize`, `permissions-validation` ni `getway/**`: ms-clasificator llama a `authorize` en cada petición (plan, 7.1, condición 5).
 - Valores iniciales (2026-12-13): 10 peticiones por minuto por IP, con margen de 5; se ajustan al probar. Al pasarlo nginx responde `429` con el mismo formato `ApiResponse` (`{success:false, message}`), para que el front muestre el mensaje.
-- La configuración está en [INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-12.
+- La configuración está en la integración del refactor, I-12.
 - El límite por sesión del 2FA está en [ADR-014](ADR-014-autenticacion-y-sesiones.md).
 
 ### S-13. Rutas inexistentes que llama el front

@@ -7,7 +7,7 @@
 ## Contexto
 - ms-security usa una sola base en Atlas, `db_security`, que comparten el entorno local y lo que ya está desplegado.
 - La fase 6 cambia datos (nombres de rol, formato de permisos, índices). Hacerlo sobre `db_security` rompería lo desplegado, que todavía compara permisos con `?` ([ADR-013](ADR-013-coincidencia-de-permisos-por-patron.md)).
-- Las pruebas manuales ([PRUEBAS-PENDIENTES](../refactor/PRUEBAS-PENDIENTES.md)) crean usuarios, sesiones y asignaciones de prueba.
+- Las pruebas manuales ([evidencia](../refactor/pruebas/)) crean usuarios, sesiones y asignaciones de prueba.
 - ms-clasificator guarda en MySQL los ids de usuario de ms-security: una base vacía deja a sus doctores y pacientes sin usuario.
 
 ## Decisión
@@ -16,7 +16,7 @@
 3. **No hay una tercera base** (revisado el 2026-12-13). `ms-security-refactor` es la base nueva del refactor. El criterio "base nueva levantada solo con el script" (fase 6) se prueba en una base temporal que se borra al terminar la prueba.
 4. La copia se hace con `mongosh` documento por documento (sin herramientas nuevas). Las referencias `@DBRef` no guardan el nombre de la base, así que apuntan a la copia.
 5. **Datos de prueba** (usuarios `prueba-…@example.com`, roles asignados a mano) solo en `ms-security-refactor`. Sus contraseñas y tokens no se versionan.
-6. Cambiar de base es configuración: `spring.mongodb.database` en local y `MONGO_DATABASE` en el `.env` de Docker ([INTEGRACION-PENDIENTE](../refactor/INTEGRACION-PENDIENTE.md), I-5).
+6. Cambiar de base es configuración: `spring.mongodb.database` en local y `MONGO_DATABASE` en el `.env` de Docker (la integración del refactor, I-5).
 7. Al terminar el refactor, el responsable decide si se queda con `ms-security-refactor` y borra `db_security`. El borrado lo hace el responsable, no el refactor.
 
 ## Alternativas consideradas

@@ -21,5 +21,5 @@
 - **Responder el mensaje de la excepción.** Expone detalles internos.
 
 ## Consecuencias
-- Un 500 se ve igual que el resto de errores de la API; el front lo muestra (INTEGRACION-PENDIENTE, F-5).
+- Un 500 se ve igual que el resto de errores de la API; el front lo muestra (integración del refactor, F-5).
 - Si una excepción de Spring nueva no implementa `ErrorResponse`, responde 500 en lugar de su código: se agrega a la lista del punto 3.
