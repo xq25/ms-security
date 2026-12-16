@@ -2,6 +2,7 @@ package backend.ms_security.auth.application.port.out;
 
 import backend.ms_security.auth.domain.Session;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,12 @@ import java.util.Optional;
 public interface SessionRepository {
 
     List<Session> findAll();
+
+    /** Sesiones abiertas en {@code now}: activas, sin vencer y que no son de recuperar contraseña. */
+    long countOpenAt(Date now);
+
+    /** Usuarios distintos con alguna sesión abierta en {@code now} (mismo criterio que {@link #countOpenAt}). */
+    long countUsersWithOpenSessionAt(Date now);
 
     Optional<Session> findById(String id);
 

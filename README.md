@@ -134,6 +134,7 @@ Reglas de seguridad principales:
 | `/api/roles`, `/api/permissions` | Roles y permisos |
 | `/api/role-permission`, `/api/user-role` | Asignaciones |
 | `/api/sessions` | Consultar y cerrar sesiones |
+| `/api/security-stats` | Resumen para el Panel: usuarios, usuarios con sesión abierta, sesiones abiertas, roles, permisos y usuarios sin rol |
 | `/getway/security/api` | Rutas internas para ms-clasificator, con la cabecera `secretKey`; nginx no las publica |
 
 Colección de Postman: [docs/api/ms-security.postman_collection.json](docs/api/ms-security.postman_collection.json), con el environment de ejemplo [docs/api/ms-security.postman_environment.json](docs/api/ms-security.postman_environment.json).

@@ -4,6 +4,7 @@ import backend.ms_security.access.domain.UserRole;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Puerto de persistencia de UserRole (ADR-006). Solo expone lo que usa la aplicación.
@@ -11,6 +12,9 @@ import java.util.Optional;
 public interface UserRoleRepository {
 
     Optional<UserRole> findById(String id);
+
+    /** Ids de los usuarios con al menos un rol asignado. */
+    Set<String> findUserIdsWithRole();
 
     List<UserRole> findByUserId(String userId);
 

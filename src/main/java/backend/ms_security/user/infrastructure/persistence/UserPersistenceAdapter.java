@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 class UserPersistenceAdapter implements UserRepository {
@@ -22,6 +23,16 @@ class UserPersistenceAdapter implements UserRepository {
     @Override
     public List<User> findAll() {
         return repository.findAll();
+    }
+
+    @Override
+    public long count() {
+        return repository.count();
+    }
+
+    @Override
+    public long countExcluding(Set<String> ids) {
+        return ids.isEmpty() ? repository.count() : repository.countByIdNotIn(ids);
     }
 
     @Override

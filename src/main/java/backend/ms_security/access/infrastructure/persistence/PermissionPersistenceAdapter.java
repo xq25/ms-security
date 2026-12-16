@@ -24,6 +24,11 @@ class PermissionPersistenceAdapter implements PermissionRepository {
     }
 
     @Override
+    public long count() {
+        return repository.count();
+    }
+
+    @Override
     public Optional<Permission> findById(String id) {
         return repository.findById(id);
     }

@@ -12,6 +12,8 @@ public interface RoleRepository {
 
     List<Role> findAll();
 
+    long count();
+
     Optional<Role> findById(String id);
 
     Optional<Role> findByName(String name);
