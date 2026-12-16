@@ -24,7 +24,8 @@
    - todo o nada: si ms-clasificator rechaza el paciente (`400` con su motivo) o no responde (`503`), se deshace lo creado;
    - éxito: `201` con la sesión.
 3. **Usuarios de OAuth anteriores a este ADR:** un usuario **sin contraseña y sin ningún rol** recibe también el `202`, y al completar el registro se le asignan `patient` y su ficha sobre el mismo usuario, sin crear otro ni otro perfil. Si ms-clasificator falla, se le quita el rol, pero el usuario no se borra. Los usuarios que crea un administrador siempre tienen contraseña, así que no entran en este caso.
-4. La ruta nueva es pública (`/api/public/**`), como el registro. En nginx tiene el mismo límite de intentos que las demás rutas de autenticación (ADR-015).
+4. **Solo correos verificados.** `FirebaseIdentityVerifier` rechaza el token que no trae correo o cuyo correo el proveedor no verificó (`email_verified`), tanto en el login como en el registro: responde `401`. Sin esta regla, una cuenta de Microsoft de un directorio propio con el correo de otra persona, sin verificar, entraría como esa persona o registraría su correo antes que ella. El hueco ya existía en el login; la ruta de registro lo ampliaba.
+5. La ruta nueva es pública (`/api/public/**`), como el registro. En nginx tiene el mismo límite de intentos que las demás rutas de autenticación (ADR-015).
 
 ## Estrategia si no completa el registro
 No se guarda nada hasta que envía sus datos, así que no hay estados pendientes ni limpieza:
@@ -45,4 +46,7 @@ No se guarda nada hasta que envía sus datos, así que no hay estados pendientes
 ## Consecuencias
 - Registrarse por la vía normal y entrar por primera vez con un proveedor siguen la misma regla: rol `patient` y ficha completa.
 - Cambia la respuesta del login OAuth para usuarios nuevos (`202` en lugar de una sesión). El front muestra un formulario de datos de paciente y llama a la ruta nueva.
+- Un proveedor que no entregue el correo verificado deja de servir para entrar o registrarse. Google siempre lo verifica; GitHub y Microsoft dependen de la cuenta, y se comprueban con cuentas reales antes de cada entrega.
+- **Consecuencia aceptada:** si un administrador le quita todos los roles a un usuario sin contraseña para bloquearlo, esa persona puede volver a entrar con el proveedor y registrarse como paciente. Solo obtiene `patient`, el rol que cualquiera consigue registrándose.
+- **Riesgo aceptado, compartido con el registro público:** el rechazo de un documento repetido lo dice ("Ya existe un paciente con el documento: …"). nginx limita los intentos.
 - **Riesgo conocido, compartido con el registro público:** si ms-clasificator crea la ficha pero su respuesta se pierde (por ejemplo, un timeout), ms-security deshace el usuario y la ficha queda huérfana; al reintentar con el mismo documento, ms-clasificator responde "documento repetido". Se resolverá una vez y para los dos registros.
