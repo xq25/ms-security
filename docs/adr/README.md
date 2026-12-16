@@ -38,6 +38,7 @@ Registro de las decisiones de arquitectura de ms-security. Sigue el mismo esquem
 | [024](ADR-024-errores-inesperados.md) | Errores inesperados con ApiResponse (D-10) | Aceptado | API |
 | [025](ADR-025-un-solo-enlace-de-recuperacion.md) | Un solo enlace de recuperación vigente | Aceptado | Seguridad / Autenticación |
 | [026](ADR-026-usuarios-fijos.md) | Usuarios fijos en el script de inicialización | Aceptado | Seguridad / Persistencia |
+| [027](ADR-027-registro-por-oauth.md) | Registro de paciente para quien entra con OAuth | Aceptado | Seguridad / Arquitectura |
 
 ## Plantilla
 

@@ -39,6 +39,7 @@ Hallazgos de autenticación, todos en `SecurityService`, `JwtService` y `Validat
 - Un usuario creado por OAuth no tiene contraseña que sirva para el login manual.
 - Las cuentas que hoy tienen el hash de `"OAUTH_USER"` se tratan igual: el login manual se rechaza con el mismo mensaje genérico que una contraseña incorrecta. Se detectan en el login, sin script.
 - Si el usuario quiere login manual, usa "olvidé mi contraseña".
+- *Modificado por [ADR-027](ADR-027-registro-por-oauth.md): el login OAuth ya no crea el usuario; si el correo no existe, pide completar el registro de paciente.*
 
 ## Implementación (fase 5, aprobada el 2026-12-11)
 Seis ramas, en este orden:

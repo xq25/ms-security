@@ -1,9 +1,13 @@
 package backend.ms_security.auth.api;
 
+import backend.ms_security.auth.api.dto.OAuthRegisterRequest;
+import backend.ms_security.auth.api.dto.OAuthRegistrationRequired;
 import backend.ms_security.auth.api.dto.RegisterRequest;
 import backend.ms_security.auth.api.dto.SessionResponse;
 import backend.ms_security.auth.application.Login;
 import backend.ms_security.auth.application.LoginOAuth;
+import backend.ms_security.auth.application.OAuthLoginResult;
+import backend.ms_security.auth.application.RegisterOAuth;
 import backend.ms_security.auth.application.Logout;
 import backend.ms_security.auth.application.RegisterUser;
 import backend.ms_security.auth.application.ResetPassword;
@@ -27,6 +31,7 @@ public class AuthController {
     private final RegisterUser registerUser;
     private final Login login;
     private final LoginOAuth loginOAuth;
+    private final RegisterOAuth registerOAuth;
     private final VerifySecondFactor verifySecondFactor;
     private final ResetPassword resetPassword;
     private final Logout logout;
@@ -34,12 +39,14 @@ public class AuthController {
     public AuthController(RegisterUser registerUser,
             Login login,
             LoginOAuth loginOAuth,
+            RegisterOAuth registerOAuth,
             VerifySecondFactor verifySecondFactor,
             ResetPassword resetPassword,
             Logout logout) {
         this.registerUser = registerUser;
         this.login = login;
         this.loginOAuth = loginOAuth;
+        this.registerOAuth = registerOAuth;
         this.verifySecondFactor = verifySecondFactor;
         this.resetPassword = resetPassword;
         this.logout = logout;
@@ -76,31 +83,35 @@ public class AuthController {
         return respond(session, "Inicio de sesión exitoso", "Credenciales inválidas");
     }
 
-    // LOGIN GOOGLE
+    // LOGIN CON GOOGLE, GITHUB O MICROSOFT: 200 con la sesión, 202 si falta completar el registro (ADR-027), 401 si el
+    // proveedor no acepta el token. Cada ruta conserva su mensaje.
     @PostMapping("login/oauth/google")
-    public ResponseEntity<ApiResponse<SessionResponse>> loginGoogle(
-            @RequestBody HashMap<String, String> body) {
-
-        return respond(this.loginOAuth.login(body.get("idToken")),
+    public ResponseEntity<? extends ApiResponse<?>> loginGoogle(@RequestBody HashMap<String, String> body) {
+        return respondOAuth(this.loginOAuth.login(body.get("idToken")),
                 "Inicio de sesión con Google exitoso", "No fue posible autenticar con Google");
     }
 
-    // LOGIN GITHUB
     @PostMapping("login/oauth/github")
-    public ResponseEntity<ApiResponse<SessionResponse>> loginGithub(
-            @RequestBody HashMap<String, String> body) {
-
-        return respond(this.loginOAuth.login(body.get("idToken")),
+    public ResponseEntity<? extends ApiResponse<?>> loginGithub(@RequestBody HashMap<String, String> body) {
+        return respondOAuth(this.loginOAuth.login(body.get("idToken")),
                 "Inicio de sesión con GitHub exitoso", "No fue posible autenticar con GitHub");
     }
 
-    // LOGIN MICROSOFT
     @PostMapping("login/oauth/microsoft")
-    public ResponseEntity<ApiResponse<SessionResponse>> loginMicrosoft(
-            @RequestBody HashMap<String, String> body) {
-
-        return respond(this.loginOAuth.login(body.get("idToken")),
+    public ResponseEntity<? extends ApiResponse<?>> loginMicrosoft(@RequestBody HashMap<String, String> body) {
+        return respondOAuth(this.loginOAuth.login(body.get("idToken")),
                 "Inicio de sesión con Microsoft exitoso", "No fue posible autenticar con Microsoft");
+    }
+
+    // COMPLETAR EL REGISTRO DE QUIEN ENTRÓ CON UN PROVEEDOR (ADR-027): 201 con la sesión, 401 si el token no sirve;
+    // 400 y 503 los responde el GlobalExceptionHandler, como en el registro público.
+    @PostMapping({"register/oauth/google", "register/oauth/github", "register/oauth/microsoft"})
+    public ResponseEntity<ApiResponse<SessionResponse>> registerOAuth(@RequestBody OAuthRegisterRequest request) {
+        return this.registerOAuth.register(request.idToken(), request.patient())
+                .map(s -> ResponseEntity.status(HttpStatus.CREATED)
+                        .body(ApiResponse.success(SessionResponse.from(s), "Registro completado")))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(ApiResponse.error("El token del proveedor no es válido o venció. Inicia sesión de nuevo")));
     }
 
     // RESET PASSWORD
@@ -138,6 +149,17 @@ public class AuthController {
         String sessionId = body.get("sessionId");
 
         return respond(this.verifySecondFactor.verify(code2FA, sessionId), "Código 2FA válido", "Código 2FA inválido");
+    }
+
+    private static ResponseEntity<? extends ApiResponse<?>> respondOAuth(OAuthLoginResult result, String success, String failure) {
+        if (result instanceof OAuthLoginResult.SignedIn signedIn) {
+            return ResponseEntity.ok(ApiResponse.success(SessionResponse.from(signedIn.session()), success));
+        }
+        if (result instanceof OAuthLoginResult.RegistrationRequired pending) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .body(ApiResponse.success(new OAuthRegistrationRequired(pending.email(), pending.name()), "Completa tu registro"));
+        }
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.<Void>error(failure));
     }
 
     /** 200 con la sesión (el usuario sin contraseña, ADR-009), o 401 con el mensaje de error: el mismo par de respuestas en todas las rutas de login. */
