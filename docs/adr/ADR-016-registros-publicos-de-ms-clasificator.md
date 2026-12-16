@@ -23,6 +23,8 @@
    - `exist-relation-doctor`, `exist-relation-patient` y `exists-doctor-in-area` siguen públicas: las llama el front sin secreto. Cerrarlas pide cambiar el front (mejora futura, [plan, sección 10](../refactor/PLAN-REFACTOR.md#10-mejoras-futuras)).
 6. **`assign-role` es idempotente:** si el usuario ya tiene el rol, responde 200 con la asignación que existe. Así `admin` puede crear en ms-clasificator el paciente de un usuario que ya era `patient`.
 
+- *Extendido por [ADR-027](ADR-027-registro-por-oauth.md): quien entra por primera vez con Google, GitHub o Microsoft se registra con las mismas reglas, en `register/oauth/{proveedor}`.*
+
 ## Alternativas consideradas
 - **ms-clasificator exige el token del usuario y crea el vínculo solo para él mismo.** Es posible, porque el registro ya devuelve una sesión activa. Se descarta porque haría que el paciente escriba datos clínicos, en contra del ADR-014 de ms-clasificator ("el paciente solo consulta").
 - **Mantener `register/patient` con `secretKey`.** El front no puede guardar el secreto; tendría que pasar por ms-security igual.

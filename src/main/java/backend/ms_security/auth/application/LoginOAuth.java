@@ -2,57 +2,42 @@ package backend.ms_security.auth.application;
 
 import backend.ms_security.auth.application.port.out.ExternalIdentity;
 import backend.ms_security.auth.application.port.out.ExternalIdentityVerifier;
-import backend.ms_security.auth.domain.Session;
-import backend.ms_security.user.application.ProfileService;
-import backend.ms_security.user.application.UserService;
 import backend.ms_security.user.application.port.out.UserRepository;
 import backend.ms_security.user.domain.User;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-
-/** Login con Google, GitHub o Microsoft (Firebase). Los tres proveedores siguen el mismo flujo. */
+/**
+ * Login con Google, GitHub o Microsoft (Firebase). Los tres proveedores siguen el mismo flujo.
+ * No crea usuarios (ADR-027): si el correo no está registrado, pide completar el registro de paciente con
+ * {@link RegisterOAuth}, que crea todo o nada, igual que el registro público.
+ */
 @Service
 public class LoginOAuth {
 
     private final ExternalIdentityVerifier identityVerifier;
     private final UserRepository userRepository;
-    private final UserService userService;
-    private final ProfileService profileService;
+    private final RegisterUser registerUser;
     private final SessionStarter sessionStarter;
 
     public LoginOAuth(ExternalIdentityVerifier identityVerifier,
             UserRepository userRepository,
-            UserService userService,
-            ProfileService profileService,
+            RegisterUser registerUser,
             SessionStarter sessionStarter) {
         this.identityVerifier = identityVerifier;
         this.userRepository = userRepository;
-        this.userService = userService;
-        this.profileService = profileService;
+        this.registerUser = registerUser;
         this.sessionStarter = sessionStarter;
     }
 
-    /** Vacío si el proveedor no acepta el token. Si el usuario no existe, lo crea con un perfil vacío. */
-    public Optional<Session> login(String idToken) {
+    public OAuthLoginResult login(String idToken) {
         ExternalIdentity identity = this.identityVerifier.verify(idToken).orElse(null);
         if (identity == null) {
-            return Optional.empty();
+            return new OAuthLoginResult.Rejected();
         }
-
-        User user = this.userRepository.findByEmail(identity.email())
-                .orElseGet(() -> this.createUser(identity));
-
-        return Optional.of(this.sessionStarter.startActive(user));
-    }
-
-    private User createUser(ExternalIdentity identity) {
-        User newUser = new User();
-        newUser.setEmail(identity.email());
-        newUser.setName(identity.name() != null ? identity.name() : identity.email());
-        // Sin contraseña (ADR-014, S-7): antes quedaba el hash de "OAUTH_USER" y servía en el login manual.
-        User created = this.userService.createWithoutPassword(newUser);
-        this.profileService.createEmptyFor(created);
-        return created;
+        User user = this.userRepository.findByEmail(identity.email()).orElse(null);
+        if (user == null || this.registerUser.isPendingExternal(user)) {
+            return new OAuthLoginResult.RegistrationRequired(identity.email(), RegisterUser.nameOf(identity));
+        }
+        return new OAuthLoginResult.SignedIn(this.sessionStarter.startActive(user));
     }
 }

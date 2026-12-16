@@ -2,6 +2,8 @@ package backend.ms_security.auth.api;
 
 import backend.ms_security.auth.application.Login;
 import backend.ms_security.auth.application.LoginOAuth;
+import backend.ms_security.auth.application.OAuthLoginResult;
+import backend.ms_security.auth.application.RegisterOAuth;
 import backend.ms_security.auth.application.Logout;
 import backend.ms_security.auth.application.RegisterUser;
 import backend.ms_security.auth.application.ResetPassword;
@@ -40,6 +42,7 @@ class AuthControllerTest {
     private RegisterUser registerUser;
     private Login login;
     private LoginOAuth loginOAuth;
+    private RegisterOAuth registerOAuth;
     private VerifySecondFactor verifySecondFactor;
     private ResetPassword resetPassword;
     private Logout logout;
@@ -50,10 +53,11 @@ class AuthControllerTest {
         registerUser = mock(RegisterUser.class);
         login = mock(Login.class);
         loginOAuth = mock(LoginOAuth.class);
+        registerOAuth = mock(RegisterOAuth.class);
         verifySecondFactor = mock(VerifySecondFactor.class);
         resetPassword = mock(ResetPassword.class);
         logout = mock(Logout.class);
-        AuthController controller = new AuthController(registerUser, login, loginOAuth, verifySecondFactor, resetPassword, logout);
+        AuthController controller = new AuthController(registerUser, login, loginOAuth, registerOAuth, verifySecondFactor, resetPassword, logout);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -174,8 +178,8 @@ class AuthControllerTest {
     @Test
     @DisplayName("login/oauth/{proveedor}: cada ruta conserva su mensaje")
     void oauthMensajesPorProveedor() throws Exception {
-        when(loginOAuth.login("id-token")).thenReturn(Optional.of(new Session("s-1")));
-        when(loginOAuth.login("malo")).thenReturn(Optional.empty());
+        when(loginOAuth.login("id-token")).thenReturn(new OAuthLoginResult.SignedIn(new Session("s-1")));
+        when(loginOAuth.login("malo")).thenReturn(new OAuthLoginResult.Rejected());
 
         mockMvc.perform(post("/api/public/security/login/oauth/google").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"idToken\":\"id-token\"}"))
@@ -189,6 +193,54 @@ class AuthControllerTest {
                         .content("{\"idToken\":\"malo\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("No fue posible autenticar con Microsoft"));
+    }
+
+    @Test
+    @DisplayName("ADR-027: login/oauth responde 202 sin sesión cuando falta completar el registro")
+    void oauthRegistroPendiente() throws Exception {
+        when(loginOAuth.login("id-token")).thenReturn(new OAuthLoginResult.RegistrationRequired("ana@test.local", "Ana"));
+
+        mockMvc.perform(post("/api/public/security/login/oauth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"id-token\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Completa tu registro"))
+                .andExpect(jsonPath("$.data.registrationRequired").value(true))
+                .andExpect(jsonPath("$.data.email").value("ana@test.local"))
+                .andExpect(jsonPath("$.data.name").value("Ana"))
+                .andExpect(jsonPath("$.data.token").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("ADR-027: register/oauth/{proveedor} responde 201 con la sesión y pasa los datos del paciente")
+    void registroOAuth() throws Exception {
+        PatientData patient = new PatientData("CC10203040", "2000-01-31", "Female");
+        when(registerOAuth.register("id-token", patient)).thenReturn(Optional.of(new Session("s-1")));
+
+        for (String provider : new String[] {"google", "github", "microsoft"}) {
+            mockMvc.perform(post("/api/public/security/register/oauth/" + provider).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"idToken\":\"id-token\",\"document\":\"CC10203040\",\"dob\":\"2000-01-31\",\"sex\":\"Female\"}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.message").value("Registro completado"))
+                    .andExpect(jsonPath("$.data.id").value("s-1"));
+        }
+    }
+
+    @Test
+    @DisplayName("ADR-027: register/oauth responde 401 si el token del proveedor no sirve y 400 con el motivo del registro")
+    void registroOAuthErrores() throws Exception {
+        when(registerOAuth.register(org.mockito.ArgumentMatchers.eq("malo"), any())).thenReturn(Optional.empty());
+        when(registerOAuth.register(org.mockito.ArgumentMatchers.eq("id-token"), any()))
+                .thenThrow(new InvalidRequestException("El correo ya está registrado"));
+
+        mockMvc.perform(post("/api/public/security/register/oauth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"malo\",\"document\":\"CC10203040\",\"dob\":\"2000-01-31\",\"sex\":\"Female\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("El token del proveedor no es válido o venció. Inicia sesión de nuevo"));
+        mockMvc.perform(post("/api/public/security/register/oauth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"id-token\",\"document\":\"CC10203040\",\"dob\":\"2000-01-31\",\"sex\":\"Female\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El correo ya está registrado"));
     }
 
     @Test

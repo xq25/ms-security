@@ -8,6 +8,7 @@ import backend.ms_security.auth.api.AuthController;
 import backend.ms_security.auth.api.SessionController;
 import backend.ms_security.auth.application.Login;
 import backend.ms_security.auth.application.LoginOAuth;
+import backend.ms_security.auth.application.RegisterOAuth;
 import backend.ms_security.auth.application.Logout;
 import backend.ms_security.auth.application.RegisterUser;
 import backend.ms_security.auth.application.ResetPassword;
@@ -81,7 +82,7 @@ class ApiExposureTest {
                 new SessionController(sessionService),
                 new ProfileController(profileService),
                 new UserRoleController(userRoleService),
-                new AuthController(registerUser, mock(Login.class), mock(LoginOAuth.class), verifySecondFactor,
+                new AuthController(registerUser, mock(Login.class), mock(LoginOAuth.class), mock(RegisterOAuth.class), verifySecondFactor,
                         resetPassword, mock(Logout.class)),
                 new InternalController(internalService, SECRET)).build();
         user = new User("u-1", "Ana", "ana@test.local", HASH);

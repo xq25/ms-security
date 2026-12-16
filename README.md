@@ -117,7 +117,8 @@ nginx lo publica en `http://localhost/api/security/`. Las fotos se guardan en el
 | Registro de paciente (crea el usuario aquí y el paciente en ms-clasificator) | `POST /api/public/security/register` |
 | Login con contraseña y reCAPTCHA; envía un código por correo | `POST /api/public/security/login` |
 | Segundo factor: devuelve el JWT | `PUT /api/public/security/validateCode2FA` |
-| Login con Google, GitHub o Microsoft (token de Firebase) | `POST /api/public/security/login/oauth/{google,github,microsoft}` |
+| Login con Google, GitHub o Microsoft (token de Firebase); `202` si el correo no está registrado ([ADR-027](docs/adr/ADR-027-registro-por-oauth.md)) | `POST /api/public/security/login/oauth/{google,github,microsoft}` |
+| Completar el registro de paciente tras ese `202` (crea el usuario sin contraseña y el paciente en ms-clasificator) | `POST /api/public/security/register/oauth/{google,github,microsoft}` |
 | Pedir el enlace de recuperación (siempre responde lo mismo) | `POST /api/public/security/reset-password` |
 | Abrir el enlace: sesión limitada para cambiar la contraseña | `POST /api/public/security/get-temporal-session` |
 | Cambiar la contraseña | `PUT /api/users/{id}/password` |

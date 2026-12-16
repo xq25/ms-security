@@ -20,7 +20,7 @@ public class FirebaseIdentityVerifier implements ExternalIdentityVerifier {
     private static final Logger log = LoggerFactory.getLogger(FirebaseIdentityVerifier.class);
 
     /**
-     * Vacío si Firebase rechaza el token (inválido, vencido, revocado o ausente).
+     * Vacío si Firebase rechaza el token (inválido, vencido, revocado o ausente) o si no trae un correo verificado.
      *
      * @throws ExternalServiceException (503) si no se pueden obtener las claves públicas de Google o Firebase no
      *                                  está inicializado (ADR-007)
@@ -45,7 +45,20 @@ public class FirebaseIdentityVerifier implements ExternalIdentityVerifier {
             log.warn("Firebase no inicializado");
             throw unavailable();
         }
-        return Optional.of(new ExternalIdentity(token.getEmail(), token.getName()));
+        return identityOf(token.getEmail(), token.isEmailVerified(), token.getName());
+    }
+
+    /**
+     * Solo un correo que el proveedor verificó identifica al usuario (ADR-027): sin esta regla, una cuenta de Microsoft
+     * de un directorio propio, con el correo de otra persona sin verificar, entraría como esa persona o registraría su
+     * correo. Vacío si el token no trae correo o no está verificado.
+     */
+    static Optional<ExternalIdentity> identityOf(String email, boolean emailVerified, String name) {
+        if (email == null || email.isBlank() || !emailVerified) {
+            log.warn("Token de Firebase sin correo verificado");
+            return Optional.empty();
+        }
+        return Optional.of(new ExternalIdentity(email, name));
     }
 
     private static ExternalServiceException unavailable() {
