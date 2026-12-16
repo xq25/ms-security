@@ -51,6 +51,6 @@ class IndicesUnicosTest {
         var repository = mock(UserRoleMongoRepository.class);
         when(repository.save(any())).thenThrow(DUP);
         assertConflict("El usuario ya tiene asignado este rol",
-                () -> new UserRolePersistenceAdapter(repository, mock(ReferenceBatchReader.class)).save(new UserRole()));
+                () -> new UserRolePersistenceAdapter(repository, mock(ReferenceBatchReader.class), mock(MongoOperations.class)).save(new UserRole()));
     }
 }

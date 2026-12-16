@@ -71,14 +71,20 @@ Se configuran una vez por despliegue, en sus consolas. Las claves públicas van 
 
 ## Primer arranque: la base de datos
 
-El script [docker/init/mongo-init.js](docker/init/mongo-init.js) deja una base lista: los cinco roles del sistema (`admin`, `security-admin`, `catalog-admin`, `doctor`, `patient`), los permisos de [permisos.json](docker/init/permisos.json), los índices y dos administradores fijos ([ADR-026](docs/adr/ADR-026-administradores-fijos.md)):
+El script [docker/init/mongo-init.js](docker/init/mongo-init.js) deja una base lista: los cinco roles del sistema (`admin`, `security-admin`, `catalog-admin`, `doctor`, `patient`), los permisos de [permisos.json](docker/init/permisos.json), los índices y seis usuarios fijos ([ADR-026](docs/adr/ADR-026-usuarios-fijos.md)):
 
-| Nombre | Correo |
-|---|---|
-| Felipe Buitrago Carmona | `felipe.buitrago@ucaldas.edu.co` |
-| Jacobo Quintero Ramirez | `jacobo.quintero54102@ucaldas.edu.co` |
+| Rol | Nombre | Correo |
+|---|---|---|
+| `admin` | Felipe Buitrago Carmona | `felipe.buitrago@ucaldas.edu.co` |
+| `admin` | Jacobo Quintero Ramirez | `jacobo.quintero54102@ucaldas.edu.co` |
+| `doctor` | Felipe Buitrago Carmona | `felipebuitragocarmona@gmail.com` |
+| `doctor` | Jacobo Quintero Ramirez | `jacoboq92@gmail.com` |
+| `patient` | Felipe Buitrago Carmona | `felipebuitragocarmona+paciente@gmail.com` |
+| `patient` | Jacobo Quintero Ramirez | `jacoboq92+paciente@gmail.com` |
 
-Sus contraseñas iniciales se entregan aparte (el script solo guarda el hash). Conviene cambiarlas después del primer ingreso. También pueden entrar con Google, porque el login OAuth busca el usuario por correo.
+Sus contraseñas iniciales se entregan aparte (el script solo guarda el hash). Conviene cambiarlas después del primer ingreso. Administradores y médicos también pueden entrar con Google, porque el login OAuth busca el usuario por correo; las cuentas `+paciente` entran solo con contraseña.
+
+Cada usuario tiene un `_id` fijo: el script `docker/init/03-usuarios-demo.sql` de ms-clasificator crea con esos mismos valores los dos médicos y los dos pacientes, con historias clínicas de ejemplo. Por eso hay que correr los dos scripts sobre bases nuevas.
 
 ```bash
 MS_SECURITY_DB=ms-security-refactor mongosh "<uri>" --file docker/init/mongo-init.js
@@ -134,6 +140,7 @@ Reglas de seguridad principales:
 | `/api/roles`, `/api/permissions` | Roles y permisos |
 | `/api/role-permission`, `/api/user-role` | Asignaciones |
 | `/api/sessions` | Consultar y cerrar sesiones |
+| `/api/security-stats` | Resumen para el Panel: usuarios, usuarios con sesión abierta, sesiones abiertas, roles, permisos y usuarios sin rol (con los primeros 6, para asignarles uno) |
 | `/getway/security/api` | Rutas internas para ms-clasificator, con la cabecera `secretKey`; nginx no las publica |
 
 Colección de Postman: [docs/api/ms-security.postman_collection.json](docs/api/ms-security.postman_collection.json), con el environment de ejemplo [docs/api/ms-security.postman_environment.json](docs/api/ms-security.postman_environment.json).

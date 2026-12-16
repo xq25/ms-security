@@ -4,6 +4,7 @@ import backend.ms_security.access.domain.UserRole;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.shared.infrastructure.persistence.ReferenceBatchReader;
 import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import backend.ms_security.shared.domain.exception.ConflictException;
@@ -12,16 +13,27 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 class UserRolePersistenceAdapter implements UserRoleRepository {
 
     private final UserRoleMongoRepository repository;
     private final ReferenceBatchReader reader;
+    private final MongoOperations mongo;
 
-    UserRolePersistenceAdapter(UserRoleMongoRepository repository, ReferenceBatchReader reader) {
+    UserRolePersistenceAdapter(UserRoleMongoRepository repository, ReferenceBatchReader reader, MongoOperations mongo) {
         this.repository = repository;
         this.reader = reader;
+        this.mongo = mongo;
+    }
+
+    @Override
+    public Set<String> findUserIdsWithRole() {
+        // distinct sobre el id del @DBRef: no carga las asignaciones ni resuelve sus referencias
+        return this.mongo.findDistinct(new Query(), "user.$id", this.mongo.getCollectionName(UserRole.class), ObjectId.class)
+                .stream().map(ObjectId::toHexString).collect(Collectors.toSet());
     }
 
     @Override

@@ -12,6 +12,8 @@ public interface PermissionRepository {
 
     List<Permission> findAll();
 
+    long count();
+
     Optional<Permission> findById(String id);
 
     /** Los permisos de un método HTTP, para compararlos por patrón (ADR-013). */

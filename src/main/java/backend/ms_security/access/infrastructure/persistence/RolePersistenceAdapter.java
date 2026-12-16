@@ -24,6 +24,11 @@ class RolePersistenceAdapter implements RoleRepository {
     }
 
     @Override
+    public long count() {
+        return repository.count();
+    }
+
+    @Override
     public Optional<Role> findById(String id) {
         return repository.findById(id);
     }
