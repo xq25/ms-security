@@ -301,6 +301,153 @@
           ]
         },
         {
+          "name": "Completar registro con Google (tras el 202 del login, ADR-027)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/public/security/register/oauth/google",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "security",
+                "register",
+                "oauth",
+                "google"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<idToken de Firebase>\",\n  \"document\": \"CC1054866122\",\n  \"dob\": \"1999-04-12\",\n  \"sex\": \"Female\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.data && r.data.id) pm.environment.set('session_id', r.data.id);",
+                  "if (r.data && r.data.token) pm.environment.set('token', r.data.token);",
+                  "if (r.data && r.data.user && r.data.user.id) pm.environment.set('user_id', r.data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completar registro con GitHub (tras el 202 del login, ADR-027)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/public/security/register/oauth/github",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "security",
+                "register",
+                "oauth",
+                "github"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<idToken de Firebase>\",\n  \"document\": \"CC1054866122\",\n  \"dob\": \"1999-04-12\",\n  \"sex\": \"Female\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.data && r.data.id) pm.environment.set('session_id', r.data.id);",
+                  "if (r.data && r.data.token) pm.environment.set('token', r.data.token);",
+                  "if (r.data && r.data.user && r.data.user.id) pm.environment.set('user_id', r.data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completar registro con Microsoft (tras el 202 del login, ADR-027)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/public/security/register/oauth/microsoft",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "public",
+                "security",
+                "register",
+                "oauth",
+                "microsoft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<idToken de Firebase>\",\n  \"document\": \"CC1054866122\",\n  \"dob\": \"1999-04-12\",\n  \"sex\": \"Female\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.data && r.data.id) pm.environment.set('session_id', r.data.id);",
+                  "if (r.data && r.data.token) pm.environment.set('token', r.data.token);",
+                  "if (r.data && r.data.user && r.data.user.id) pm.environment.set('user_id', r.data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Pedir enlace de recuperación",
           "request": {
             "method": "POST",

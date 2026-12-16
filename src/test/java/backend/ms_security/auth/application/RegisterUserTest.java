@@ -5,11 +5,13 @@ import backend.ms_security.access.application.UserRoleService;
 import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.domain.Role;
 import backend.ms_security.access.domain.UserRole;
+import backend.ms_security.auth.application.port.out.ExternalIdentity;
 import backend.ms_security.auth.application.port.out.NotificationSender;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.application.port.out.PatientRegistrar;
 import backend.ms_security.auth.domain.PatientData;
 import backend.ms_security.shared.domain.exception.InvalidRequestException;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import java.util.List;
 import backend.ms_security.auth.domain.Session;
@@ -30,7 +32,11 @@ import java.util.Optional;
 
 import static backend.ms_security.support.DomainAssertions.assertUnavailable;
 import static backend.ms_security.support.DomainAssertions.assertInvalidRequest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -190,6 +196,135 @@ class RegisterUserTest {
         assertUnavailable("No fue posible completar el registro. Intenta más tarde.", () -> registerUser.register(newUser, patient));
         verify(userRepository).delete(storedUser);
         verifyNoInteractions(profileService, sessionStarter);
+    }
+
+    // ---- ADR-027: registro de quien entró con Google, GitHub o Microsoft ----
+
+    private final ExternalIdentity identity = new ExternalIdentity(EMAIL, "Ana");
+
+    private User stubExternalHastaElRol() {
+        User external = new User(USER_ID, "Ana", EMAIL, null);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+        when(userService.createWithoutPassword(any(User.class))).thenReturn(external);
+        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenReturn(new UserRole(external, patientRole));
+        return external;
+    }
+
+    @Test
+    @DisplayName("ADR-027: crea el usuario sin contraseña, con el nombre del proveedor, y luego rol, paciente, perfil y sesión")
+    void registroExterno() {
+        User external = stubExternalHastaElRol();
+        Session session = new Session("s-1", "jwt", null, "NOT-FOUND", external);
+        when(sessionStarter.startActive(external)).thenReturn(session);
+
+        assertSame(session, registerUser.registerExternal(identity, patient));
+
+        ArgumentCaptor<User> created = ArgumentCaptor.forClass(User.class);
+        verify(userService).createWithoutPassword(created.capture());
+        assertEquals("Ana", created.getValue().getName());
+        assertEquals(EMAIL, created.getValue().getEmail());
+        assertNull(created.getValue().getPassword());
+        verify(userService, never()).create(any());
+        InOrder order = inOrder(userRoleService, patientRegistrar, profileService, sessionStarter);
+        order.verify(userRoleService).addUserRole(USER_ID, ROLE_ID);
+        order.verify(patientRegistrar).register(USER_ID, patient);
+        order.verify(profileService).createEmptyFor(external);
+        order.verify(sessionStarter).startActive(external);
+        verify(notificationSender).send(eq(EMAIL), contains("Gracias por registrarte"));
+    }
+
+    @Test
+    @DisplayName("ADR-027: si el proveedor no trae nombre, el usuario se llama como su correo")
+    void registroExternoSinNombre() {
+        stubExternalHastaElRol();
+
+        registerUser.registerExternal(new ExternalIdentity(EMAIL, " "), patient);
+
+        ArgumentCaptor<User> created = ArgumentCaptor.forClass(User.class);
+        verify(userService).createWithoutPassword(created.capture());
+        assertEquals(EMAIL, created.getValue().getName());
+    }
+
+    @Test
+    @DisplayName("ADR-027: un usuario de OAuth sin contraseña ni rol completa su registro sobre el mismo usuario, sin otro perfil")
+    void completaUnUsuarioPendiente() {
+        User orphan = new User(USER_ID, "Ana", EMAIL, null);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(orphan));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of());
+        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenReturn(new UserRole(orphan, patientRole));
+        when(sessionStarter.startActive(orphan)).thenReturn(new Session("s-1"));
+
+        registerUser.registerExternal(identity, patient);
+
+        verify(userService, never()).createWithoutPassword(any());
+        verify(patientRegistrar).register(USER_ID, patient);
+        verify(profileService, never()).createEmptyFor(any());
+    }
+
+    @Test
+    @DisplayName("ADR-027: si el correo ya tiene registro completo responde 400 y no toca nada")
+    void registroExternoCorreoRepetido() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(storedUser));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+
+        assertInvalidRequest("El correo ya está registrado", () -> registerUser.registerExternal(identity, patient));
+        verifyNoInteractions(userService, userRoleService, patientRegistrar, sessionStarter);
+    }
+
+    @Test
+    @DisplayName("ADR-027: sin datos del paciente responde 400 y no crea nada")
+    void registroExternoSinPaciente() {
+        assertInvalidRequest("Faltan los datos del paciente", () -> registerUser.registerExternal(identity, null));
+        verifyNoInteractions(userService, patientRegistrar);
+    }
+
+    @Test
+    @DisplayName("ADR-027: si ms-clasificator rechaza el paciente, borra el usuario recién creado y su rol")
+    void registroExternoPacienteRechazado() {
+        User external = stubExternalHastaElRol();
+        List<UserRole> roles = List.of(new UserRole(external, patientRole));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(roles);
+        doThrow(new InvalidRequestException("Ya existe un paciente con el documento: CC10203040"))
+                .when(patientRegistrar).register(USER_ID, patient);
+
+        assertInvalidRequest("Ya existe un paciente con el documento: CC10203040",
+                () -> registerUser.registerExternal(identity, patient));
+        verify(userRoleRepository).deleteAll(roles);
+        verify(userRepository).delete(external);
+        verifyNoInteractions(profileService, sessionStarter);
+    }
+
+    @Test
+    @DisplayName("ADR-027: si ms-clasificator falla con un usuario pendiente, le quita el rol pero no lo borra")
+    void pendienteConClasificadorCaido() {
+        User orphan = new User(USER_ID, "Ana", EMAIL, null);
+        List<UserRole> roles = List.of(new UserRole(orphan, patientRole));
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(orphan));
+        when(roleRepository.findByName("patient")).thenReturn(Optional.of(patientRole));
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(), roles);
+        when(userRoleService.addUserRole(USER_ID, ROLE_ID)).thenReturn(new UserRole(orphan, patientRole));
+        doThrow(new ExternalServiceException("No fue posible completar el registro. Intenta más tarde."))
+                .when(patientRegistrar).register(USER_ID, patient);
+
+        assertUnavailable("No fue posible completar el registro. Intenta más tarde.",
+                () -> registerUser.registerExternal(identity, patient));
+        verify(userRoleRepository).deleteAll(roles);
+        verify(userRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("ADR-027: pendiente es solo quien no tiene contraseña ni ningún rol")
+    void esPendiente() {
+        assertFalse(registerUser.isPendingExternal(storedUser));
+
+        User withoutPassword = new User(USER_ID, "Ana", EMAIL, null);
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of(new UserRole(withoutPassword, patientRole)));
+        assertFalse(registerUser.isPendingExternal(withoutPassword));
+
+        when(userRoleRepository.findByUserId(USER_ID)).thenReturn(List.of());
+        assertTrue(registerUser.isPendingExternal(withoutPassword));
     }
 
     private void stubHastaElRol() {
