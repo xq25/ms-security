@@ -8,10 +8,10 @@
 //   4. índices (I-7, I-8 y los de roles y permisos);
 //   5. informe: lo que hay en la base y no está en el archivo (no se borra).
 //
-//   6. administradores fijos (ADR-026): los crea si no existen, con perfil vacío y rol admin.
+//   6. usuarios fijos (ADR-026): dos admin, dos doctor y dos patient; los crea si no existen, con perfil vacío y su rol.
 //
-// Idempotente: correrlo dos veces no duplica nada. Las contraseñas de los administradores van como hash PBKDF2,
-// nunca en claro; si un administrador ya existe, no se toca su contraseña. Para dar admin a otro usuario: grant-admin.js.
+// Idempotente: correrlo dos veces no duplica nada. Las contraseñas de los usuarios fijos van como hash PBKDF2,
+// nunca en claro; si un usuario fijo ya existe, no se toca su contraseña. Para dar admin a otro usuario: grant-admin.js.
 //
 // Uso (ver docker/init/README.md):
 //   MS_SECURITY_DB=ms-security-refactor mongosh "<uri>" --file docker/init/mongo-init.js
@@ -35,7 +35,7 @@ const CLASS = {
 };
 const SYSTEM_ROLES = data.roles.map((r) => r.name);
 const report = { base: target.getName(), simulacro: DRY, roles: [], permisos: { convertidos: 0, creados: 0, actualizados: 0, retirados: 0 },
-  asignaciones: { creadas: 0, quitadas: 0 }, administradores: [], indices: [], avisos: [], fueraDelArchivo: { roles: [], permisos: [] } };
+  asignaciones: { creadas: 0, quitadas: 0 }, usuariosFijos: [], indices: [], avisos: [], fueraDelArchivo: { roles: [], permisos: [] } };
 
 const write = (fn) => (DRY ? null : fn());
 const key = (method, url) => method + ' ' + url;
@@ -149,32 +149,44 @@ for (const [collection, keys, options] of INDEXES) {
   }
 }
 
-// ---- 6. Administradores fijos (ADR-026) ----
-// Hash PBKDF2-SHA256 con el formato de Pbkdf2PasswordHasher; la contraseña inicial se entrega aparte.
-const ADMINS = [
-  { name: 'Felipe Buitrago Carmona', email: 'felipe.buitrago@ucaldas.edu.co',
+// ---- 6. Usuarios fijos (ADR-026) ----
+// Dos administradores, dos médicos y dos pacientes, con _id fijo: ms-clasificator guarda ese _id en doctor.user_id y
+// patient.user_id, y su docker/init/03-usuarios-demo.sql usa los mismos (cambiar uno exige cambiarlo en los dos scripts).
+// Contraseña como hash PBKDF2-SHA256 con el formato de Pbkdf2PasswordHasher; la contraseña inicial se entrega aparte.
+const FIXED_USERS = [
+  { id: '6b22fe2235a4f33640000001', role: 'admin', name: 'Felipe Buitrago Carmona', email: 'felipe.buitrago@ucaldas.edu.co',
     password: 'pbkdf2-sha256$600000$M3l7eUV2L/Y2Xz+0hwDXPw==$33RcY3/5rUQYqeZGWDvI6LfhAv14HnpAu1GEYTVBjqw=' },
-  { name: 'Jacobo Quintero Ramirez', email: 'jacobo.quintero54102@ucaldas.edu.co',
+  { id: '6b22fe2235a4f33640000002', role: 'admin', name: 'Jacobo Quintero Ramirez', email: 'jacobo.quintero54102@ucaldas.edu.co',
     password: 'pbkdf2-sha256$600000$xNrE3r/xv0cpOEGD1hmLug==$A6sbg1AQe4+LZxIe4yNjmANye+BN3d8RTLGLf/WCEYA=' },
+  { id: '6b22fe2235a4f33640000003', role: 'doctor', name: 'Felipe Buitrago Carmona', email: 'felipebuitragocarmona@gmail.com',
+    password: 'pbkdf2-sha256$600000$sjB9bqirC8dQQUkq5iS5JA==$zBC3diiUOWJad4crIx/ngze+Jsg3hwNLzr9rxly5sYo=' },
+  { id: '6b22fe2235a4f33640000004', role: 'doctor', name: 'Jacobo Quintero Ramirez', email: 'jacoboq92@gmail.com',
+    password: 'pbkdf2-sha256$600000$QaTKpcra10/kia+ACkejww==$bZIJcAjwHhaQBAKAQmdq02Pdjwq5Z4Rt03VOZHU1ikI=' },
+  { id: '6b22fe2235a4f33640000005', role: 'patient', name: 'Felipe Buitrago Carmona', email: 'felipebuitragocarmona+paciente@gmail.com',
+    password: 'pbkdf2-sha256$600000$ElW0HNh8D3Wq6ayzH0iMIw==$LNC7sgLyaOgxKJ3hsNkEzYmhQuykcOPvQbiQVhHtlzI=' },
+  { id: '6b22fe2235a4f33640000006', role: 'patient', name: 'Jacobo Quintero Ramirez', email: 'jacoboq92+paciente@gmail.com',
+    password: 'pbkdf2-sha256$600000$9sL0VKYG07OL+ZpuYG1HVg==$rkpoV1LhMvPQ1lwC3LeNyuPKqgreOOKfMtFTNEaFRrg=' },
 ];
-for (const admin of ADMINS) {
-  const email = admin.email.trim().toLowerCase(); // mismo criterio que ADR-018
+for (const fixed of FIXED_USERS) {
+  const email = fixed.email.trim().toLowerCase(); // mismo criterio que ADR-018
+  const id = new ObjectId(fixed.id);
   let user = target.user.findOne({ email });
   let estado = 'ya existía';
   if (!user) {
-    const id = new ObjectId();
-    write(() => target.user.insertOne({ _id: id, name: admin.name, email, password: admin.password, _class: CLASS.user }));
+    write(() => target.user.insertOne({ _id: id, name: fixed.name, email, password: fixed.password, _class: CLASS.user }));
     user = { _id: id };
     estado = 'creado';
+  } else if (!user._id.equals(id)) {
+    report.avisos.push(`${email} ya existía con _id ${user._id}, no ${fixed.id}: ms-clasificator no lo enlazará (ADR-026)`);
   }
   if (estado === 'creado' || !target.profile.findOne({ 'user.$id': user._id })) {
     write(() => target.profile.insertOne({ user: new DBRef('user', user._id), _class: CLASS.profile }));
   }
-  if (estado === 'creado' || !target.userRole.findOne({ 'user.$id': user._id, 'role.$id': roleIds.admin })) {
-    write(() => target.userRole.insertOne({ user: new DBRef('user', user._id), role: new DBRef('role', roleIds.admin), _class: CLASS.userRole }));
-    if (estado !== 'creado') estado = 'rol admin asignado';
+  if (estado === 'creado' || !target.userRole.findOne({ 'user.$id': user._id, 'role.$id': roleIds[fixed.role] })) {
+    write(() => target.userRole.insertOne({ user: new DBRef('user', user._id), role: new DBRef('role', roleIds[fixed.role]), _class: CLASS.userRole }));
+    if (estado !== 'creado') estado = `rol ${fixed.role} asignado`;
   }
-  report.administradores.push(`${email}: ${estado}`);
+  report.usuariosFijos.push(`${email} (${fixed.role}): ${estado}`);
 }
 
 // ---- 5. Informe ----
