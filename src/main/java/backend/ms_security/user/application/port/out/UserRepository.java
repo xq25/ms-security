@@ -18,6 +18,9 @@ public interface UserRepository {
     /** Usuarios cuyo id no está en {@code ids} (resumen de seguridad: usuarios sin rol). */
     long countExcluding(Set<String> ids);
 
+    /** Los primeros {@code limit} usuarios cuyo id no está en {@code ids}, por nombre. */
+    List<User> findExcluding(Set<String> ids, int limit);
+
     Optional<User> findById(String id);
 
     Optional<User> findByEmail(String email);

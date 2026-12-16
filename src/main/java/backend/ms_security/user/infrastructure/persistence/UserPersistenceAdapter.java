@@ -5,6 +5,8 @@ import backend.ms_security.user.domain.Email;
 import backend.ms_security.user.domain.User;
 import backend.ms_security.user.application.port.out.UserRepository;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -33,6 +35,12 @@ class UserPersistenceAdapter implements UserRepository {
     @Override
     public long countExcluding(Set<String> ids) {
         return ids.isEmpty() ? repository.count() : repository.countByIdNotIn(ids);
+    }
+
+    @Override
+    public List<User> findExcluding(Set<String> ids, int limit) {
+        PageRequest page = PageRequest.of(0, limit, Sort.by("name"));
+        return ids.isEmpty() ? repository.findAll(page).getContent() : repository.findByIdNotIn(ids, page);
     }
 
     @Override

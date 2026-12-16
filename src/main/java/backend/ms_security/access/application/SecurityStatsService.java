@@ -8,6 +8,7 @@ import backend.ms_security.user.application.port.out.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
+import java.util.Set;
 
 /** Conteos de ms-security en una sola consulta para el Panel (GET /api/security-stats). */
 @Service
@@ -30,12 +31,15 @@ public class SecurityStatsService {
 
     public SecurityStats get() {
         Date now = new Date();
+        Set<String> withRole = this.userRoles.findUserIdsWithRole();
         return new SecurityStats(
                 this.users.count(),
                 this.sessions.countUsersWithOpenSessionAt(now),
                 this.sessions.countOpenAt(now),
                 this.roles.count(),
                 this.permissions.count(),
-                this.users.countExcluding(this.userRoles.findUserIdsWithRole()));
+                this.users.countExcluding(withRole),
+                this.users.findExcluding(withRole, SecurityStats.SAMPLE_SIZE).stream()
+                        .map(SecurityStats.UserWithoutRole::from).toList());
     }
 }

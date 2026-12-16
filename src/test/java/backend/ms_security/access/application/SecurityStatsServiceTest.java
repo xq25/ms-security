@@ -5,6 +5,7 @@ import backend.ms_security.access.application.port.out.RoleRepository;
 import backend.ms_security.access.application.port.out.UserRoleRepository;
 import backend.ms_security.auth.application.port.out.SessionRepository;
 import backend.ms_security.user.application.port.out.UserRepository;
+import backend.ms_security.user.domain.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,7 +34,7 @@ class SecurityStatsServiceTest {
     @InjectMocks private SecurityStatsService service;
 
     @Test
-    @DisplayName("junta los conteos; usuarios sin rol = los que no aparecen en ninguna asignación")
+    @DisplayName("junta los conteos; usuarios sin rol = los que no aparecen en ninguna asignación, con los primeros por nombre")
     void resumen() {
         when(users.count()).thenReturn(42L);
         when(sessions.countUsersWithOpenSessionAt(any())).thenReturn(5L);
@@ -41,8 +43,13 @@ class SecurityStatsServiceTest {
         when(permissions.count()).thenReturn(118L);
         when(userRoles.findUserIdsWithRole()).thenReturn(Set.of("u-1", "u-2"));
         when(users.countExcluding(Set.of("u-1", "u-2"))).thenReturn(2L);
+        when(users.findExcluding(Set.of("u-1", "u-2"), SecurityStats.SAMPLE_SIZE))
+                .thenReturn(List.of(new User("u-3", "Ana", "ana@test.local", "hash")));
 
-        assertEquals(new SecurityStats(42, 5, 7, 5, 118, 2), service.get());
+        SecurityStats stats = service.get();
+
+        assertEquals(new SecurityStats(42, 5, 7, 5, 118, 2,
+                List.of(new SecurityStats.UserWithoutRole("u-3", "Ana", "ana@test.local"))), stats);
     }
 
     @Test
